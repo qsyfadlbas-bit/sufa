@@ -33,6 +33,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    lint {
+        // lint في AGP 9.3.1 يستدعي List.removeLast() وهي من Java 21، فينهار حين يعمل
+        // Gradle على Java 17 (كما في Codemagic) أثناء فحص إضافة image_picker. فحص lint
+        // الحيوي في بناء release اختياري، فنتخطّاه. أعِده إلى true حين يصير Java في
+        // Codemagic على 21.
+        checkReleaseBuilds = false
+    }
 }
 
 // صيغة android { kotlinOptions } مهجورة في Kotlin 2 ولا تعمل مع AGP 9،
