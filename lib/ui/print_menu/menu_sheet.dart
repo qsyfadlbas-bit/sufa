@@ -329,7 +329,7 @@ class _Price extends StatelessWidget {
   static InlineSpan span(SheetContext ctx, double value) => TextSpan(
     children: [
       TextSpan(
-        text: ltr(formatNumber(round2(value))),
+        text: ltr(formatAmount(value, ctx.currency)),
         style: styleOf(ctx).copyWith(fontFeatures: tabular),
       ),
       TextSpan(
@@ -483,9 +483,12 @@ class MenuCompactHeader extends StatelessWidget {
           children: [
             _LogoBadge(ctx: ctx, height: 42),
             const SizedBox(width: 12),
-            Text(
-              ctx.name,
-              style: _s(t.head, 26, weight: FontWeight.w700, color: t.ink, height: 1.3),
+            Flexible(
+              child: Text(
+                ctx.name,
+                textAlign: TextAlign.center,
+                style: _s(t.head, 26, weight: FontWeight.w700, color: t.ink, height: 1.3),
+              ),
             ),
           ],
         ),

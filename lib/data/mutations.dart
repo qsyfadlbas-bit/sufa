@@ -32,6 +32,10 @@ T? _first<T>(Iterable<T> items, bool Function(T) test) {
 
 String _newToken() => uid('t').replaceAll('_', '');
 
+/// الهاتف المحفوظ قد يكون بصيغة قديمة (‎+964… أو أرقام هندية)، فالمقارنة
+/// تجري على الصيغتين بعد التوحيد لا على النص كما حُفظ.
+bool _samePhone(String stored, String normalized) => normalizePhone(stored) == normalized;
+
 class SignUpInput {
   const SignUpInput({
     required this.ownerName,
@@ -58,6 +62,7 @@ class CreateOrderInput {
     required this.address,
     required this.note,
     required this.lines,
+    this.paymentMethod,
   });
 
   final String restaurantId;
@@ -68,6 +73,9 @@ class CreateOrderInput {
   final String address;
   final String note;
   final List<CartLine> lines;
+
+  /// طريقة الدفع التي اختارها العميل. إن غابت تُؤخذ أول طريقة يقبلها المطعم.
+  final PaymentMethod? paymentMethod;
 }
 
 extension Mutations on DataStore {
@@ -81,10 +89,10 @@ extension Mutations on DataStore {
 
     if (name.length < 2) return _fail('اكتب اسمك كاملًا');
     if (restaurantName.length < 2) return _fail('اكتب اسم المطعم');
-    if (!isValidPhone(phone)) return _fail('رقم الجوال غير صحيح');
+    if (!isValidPhone(phone)) return _fail('رقم الموبايل غير صحيح');
     if (input.password.length < 6) return _fail('كلمة المرور ٦ أحرف على الأقل');
 
-    if (db.profiles.any((p) => p.phone == phone)) {
+    if (db.profiles.any((p) => _samePhone(p.phone, phone))) {
       return _fail('هذا الجوال مسجّل مسبقًا. سجّل الدخول بدلًا من إنشاء حساب.');
     }
     if (db.restaurants.any((r) => r.slug == slug)) {
@@ -108,15 +116,19 @@ extension Mutations on DataStore {
           coverUrl: null,
           themeColor: '#a96a00',
           template: MenuTemplate.classic,
-          currency: 'SAR',
-          taxRate: 15,
-          taxIncluded: false,
+          currency: defaultCurrency,
+          // الأسعار في المنيو العراقي نهائية: لا ضريبة تُضاف فوقها ما لم يضبطها المالك
+          taxRate: 0,
+          taxIncluded: true,
           workingHours: defaultWorkingHours(),
           dineInEnabled: true,
           pickupEnabled: true,
           deliveryEnabled: false,
           deliveryFee: 0,
           minOrder: 0,
+          // النقد مفعّل للبداية، والبطاقة يشغّلها المالك حين يملك جهاز دفع
+          cashEnabled: true,
+          cardEnabled: false,
           isActive: true,
           planId: 'plan_free',
           createdAt: now,
@@ -155,9 +167,9 @@ extension Mutations on DataStore {
 
   Result<Role> signIn(String phoneInput, String password) {
     final phone = normalizePhone(phoneInput);
-    final profile = _first(db.profiles, (p) => p.phone == phone);
+    final profile = _first(db.profiles, (p) => _samePhone(p.phone, phone));
 
-    if (profile == null) return _fail('لا يوجد حساب بهذا الجوال');
+    if (profile == null) return _fail('لا يوجد حساب بهذا الرقم');
     if (profile.password != password) return _fail('كلمة المرور غير صحيحة');
 
     if (profile.restaurantId != null) {
@@ -240,6 +252,8 @@ extension Mutations on DataStore {
     if (current == null) return _fail('المطعم غير موجود');
     final next = current.copy();
     patch(next);
+    // بلا طريقة دفع واحدة على الأقل لا يستطيع أي عميل إتمام طلب
+    if (!next.cashEnabled && !next.cardEnabled) return _fail('أبقِ طريقة دفع واحدة على الأقل مفعّلة');
     final slug = slugify(next.slug);
     if (slug != current.slug && db.restaurants.any((r) => r.slug == slug && r.id != id)) {
       return _fail('رابط المطعم محجوز');
@@ -526,7 +540,7 @@ extension Mutations on DataStore {
       var highest = 0;
       for (final table in db.tables.where((t) => t.restaurantId == restaurantId)) {
         final match = RegExp(r'\d+').firstMatch(table.label);
-        if (match != null) highest = max(highest, int.parse(match.group(0)!));
+        if (match != null) highest = max(highest, int.tryParse(match.group(0)!) ?? 0);
       }
       for (var i = 1; i <= count; i++) {
         db.tables.add(
@@ -592,15 +606,22 @@ extension Mutations on DataStore {
 
     if (input.type != OrderType.dineIn) {
       if (input.customerName.trim().length < 2) return _fail('اكتب اسمك');
-      if (!isValidPhone(input.customerPhone)) return _fail('اكتب رقم جوال صحيح');
+      if (!isValidPhone(input.customerPhone)) return _fail('اكتب رقم موبايل صحيح، مثل 07701234567');
     }
     if (input.type == OrderType.delivery && input.address.trim().length < 8) {
       return _fail('اكتب العنوان بتفصيل أكثر');
     }
 
+    // الطريقة تصل من الواجهة: «online» أو طريقة أطفأها المطعم تُرفض هنا
+    final accepted = acceptedPaymentMethods(restaurant);
+    final paymentMethod = input.paymentMethod ?? accepted.first;
+    if (!accepted.contains(paymentMethod)) return _fail('طريقة الدفع هذه غير متاحة في هذا المطعم');
+
     final subtotal = round2(priced.fold(0.0, (s, line) => s + line.lineTotal));
     if (restaurant.minOrder > 0 && subtotal < restaurant.minOrder) {
-      return _fail('الحد الأدنى للطلب ${formatNumber(restaurant.minOrder)} — أضف المزيد لإكمال الطلب.');
+      return _fail(
+        'الحد الأدنى للطلب ${formatMoney(restaurant.minOrder, restaurant.currency)} — أضف المزيد لإكمال الطلب.',
+      );
     }
 
     final deliveryFee = input.type == OrderType.delivery ? restaurant.deliveryFee : 0.0;
@@ -642,7 +663,7 @@ extension Mutations on DataStore {
           deliveryFee: bill.deliveryFee,
           total: bill.total,
           currency: restaurant.currency,
-          paymentMethod: PaymentMethod.cash,
+          paymentMethod: paymentMethod,
           paymentStatus: PaymentStatus.unpaid,
           createdAt: now,
           updatedAt: now,
@@ -679,14 +700,32 @@ extension Mutations on DataStore {
     return Result.ok((orderId: orderId, number: orderNumber));
   }
 
+  /// حالة الطلب تخصّ المطبخ وحده. الإكمال لا يعني الدفع: الدفع يُثبت بتأكيد
+  /// صريح من الكاشير (setPaymentStatus)، وإلا صار كل طلب مكتمل «مدفوعًا» في
+  /// التقارير حتى لو لم يُقبض ثمنه.
   void setOrderStatus(String orderId, OrderStatus status) {
     mutate((db) {
       final order = _first(db.orders, (o) => o.id == orderId);
       if (order == null) return;
       order.status = status;
       order.updatedAt = isoNow();
-      if (status == OrderStatus.completed) order.paymentStatus = PaymentStatus.paid;
     });
+  }
+
+  /// تأكيد الكاشير يدويًا أنه استلم المبلغ (نقدًا أو على جهاز البطاقة)، أو التراجع عنه
+  Result<void> setPaymentStatus(String orderId, PaymentStatus status) {
+    final order = _first(db.orders, (o) => o.id == orderId);
+    if (order == null) return _fail('الطلب غير موجود');
+    if (status == PaymentStatus.paid && order.status == OrderStatus.cancelled) {
+      return _fail('لا يُسجَّل دفع على طلب ملغي — أعده أولًا');
+    }
+    mutate((db) {
+      final target = _first(db.orders, (o) => o.id == orderId);
+      if (target == null) return;
+      target.paymentStatus = status;
+      target.updatedAt = isoNow();
+    });
+    return const Result.ok(null);
   }
 
   /// حذف طلب نهائيًا مع بنوده وخياراتها. عدّاد الأرقام لا يتراجع: رقم الطلب
@@ -713,9 +752,9 @@ extension Mutations on DataStore {
   }) {
     final normalized = normalizePhone(phone);
     if (name.trim().length < 2) return _fail('اكتب اسم الموظف');
-    if (!isValidPhone(normalized)) return _fail('رقم الجوال غير صحيح');
+    if (!isValidPhone(normalized)) return _fail('رقم الموبايل غير صحيح');
     if (password.length < 6) return _fail('كلمة المرور ٦ أحرف على الأقل');
-    if (db.profiles.any((p) => p.phone == normalized)) return _fail('هذا الجوال مستخدم مسبقًا');
+    if (db.profiles.any((p) => _samePhone(p.phone, normalized))) return _fail('هذا الرقم مستخدم مسبقًا');
 
     final id = uid('prof');
     mutate((db) {
@@ -738,9 +777,9 @@ extension Mutations on DataStore {
     String? normalized;
     if (phone != null) {
       normalized = normalizePhone(phone);
-      if (!isValidPhone(normalized)) return _fail('رقم الجوال غير صحيح');
-      if (db.profiles.any((p) => p.phone == normalized && p.id != id)) {
-        return _fail('هذا الجوال مستخدم مسبقًا');
+      if (!isValidPhone(normalized)) return _fail('رقم الموبايل غير صحيح');
+      if (db.profiles.any((p) => _samePhone(p.phone, normalized!) && p.id != id)) {
+        return _fail('هذا الرقم مستخدم مسبقًا');
       }
     }
     if (name != null && name.trim().length < 2) return _fail('اكتب اسم الموظف');

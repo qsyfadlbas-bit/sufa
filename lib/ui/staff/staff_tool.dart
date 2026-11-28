@@ -101,7 +101,7 @@ class _StaffToolState extends State<StaffTool> {
                       hint: 'هو معرّف دخوله.',
                       child: AppTextField(
                         controller: _phone,
-                        hint: '05xxxxxxxx',
+                        hint: phonePlaceholder,
                         ltr: true,
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,

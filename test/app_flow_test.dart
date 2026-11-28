@@ -129,7 +129,7 @@ void main() {
     await shot('01-auth');
 
     // ============ صاحب المطعم ============
-    store.signIn('0551234567', '123456');
+    store.signIn('07701234567', '123456');
     await shot('02-hub-owner');
 
     await tester.tap(find.byTooltip('القائمة'));
@@ -192,8 +192,8 @@ void main() {
     await reveal(find.text('أطباق رئيسية').first);
     await tester.tap(find.text('أطباق رئيسية').first);
     await _settle(tester);
-    await reveal(find.text('شاورما دجاج بالصاج').first);
-    await tester.tap(find.text('شاورما دجاج بالصاج').first);
+    await reveal(find.text('شاورما دجاج صاج').first);
+    await tester.tap(find.text('شاورما دجاج صاج').first);
     await shot('15-dish-sheet');
     await tester.tap(find.bySemanticsLabel('زيادة').first);
     await _settle(tester, 3);
@@ -203,15 +203,16 @@ void main() {
     await shot('17-cart');
     await tester.tap(find.text('إتمام الطلب'));
     await shot('18-checkout');
-    await tester.enterText(find.byType(TextFormField).at(0), 'فيصل');
-    await tester.enterText(find.byType(TextFormField).at(1), '0567778888');
+    await tester.enterText(find.byType(TextFormField).at(0), 'علي');
+    await tester.enterText(find.byType(TextFormField).at(1), '07901234567');
     await tester.tap(find.text('أرسل الطلب'));
     await shot('19-order-status');
     // الطلب وصل لشاشة الطلبات بالرقم التالي وبياناته
     final placed = store.db.orders.firstWhere((o) => o.orderNumber == 1042);
-    expect(placed.customerName, 'فيصل');
+    expect(placed.customerName, 'علي');
     expect(placed.status, OrderStatus.newOrder);
-    expect(placed.subtotal, 56);
+    expect(placed.subtotal, 8000);
+    expect(placed.paymentMethod, PaymentMethod.cash);
     expect(find.textContaining('1042'), findsWidgets);
     Navigator.of(tester.element(find.byType(RootGate, skipOffstage: false))).popUntil((r) => r.isFirst);
     await _settle(tester);
@@ -237,7 +238,7 @@ void main() {
     nav().goHome();
     store.signOut();
     await _settle(tester);
-    store.signIn('0559876543', '123456');
+    store.signIn('07809876543', '123456');
     await shot('23-hub-staff');
     // الكاشير يرى أداتين فقط: الطلبات ومنيو العميل
     expect(find.text('المنيو الورقي'), findsNothing);
@@ -255,7 +256,7 @@ void main() {
     // ============ مشرف المنصة ============
     store.signOut();
     await _settle(tester);
-    store.signIn('0500000000', 'admin123');
+    store.signIn('07500000000', 'admin123');
     await shot('24-hub-admin');
     await open(ToolId.restaurants, '25-admin-restaurants');
     await open(ToolId.plans, '26-admin-plans');
@@ -264,7 +265,7 @@ void main() {
     // ============ حذف الحساب من الإعدادات ============
     store.signOut();
     await _settle(tester);
-    store.signIn('0551234567', '123456');
+    store.signIn('07701234567', '123456');
     await _settle(tester);
     await open(ToolId.settings, '27-settings-owner');
     // البطاقة آخر الإعدادات، والقائمة لا تبني ما تحت الشاشة بعد

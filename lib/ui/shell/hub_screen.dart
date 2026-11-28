@@ -595,19 +595,25 @@ class _ToolTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TintIcon(tool.icon, tool.tint, size: 44),
-                const Spacer(),
-                if (badge != null && badge! > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: p.saffron, borderRadius: BorderRadius.circular(99)),
-                    child: Text(
-                      '$badge جديد',
-                      style: txt(11.5, color: p.onSaffron, weight: FontWeight.w700, height: 1.35),
+                if (badge != null && badge! > 0) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: p.saffron, borderRadius: BorderRadius.circular(99)),
+                      child: Text(
+                        '$badge جديد',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: txt(11.5, color: p.onSaffron, weight: FontWeight.w700, height: 1.35),
+                      ),
                     ),
                   ),
+                ],
               ],
             ),
             const Spacer(),

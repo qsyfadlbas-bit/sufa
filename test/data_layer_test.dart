@@ -109,14 +109,14 @@ void main() {
     final size = shawarma.groups.firstWhere((g) => g.name == 'الحجم');
     final large = size.options.firstWhere((o) => o.name == 'كبير');
     final extras = shawarma.groups.firstWhere((g) => g.name == 'إضافات');
-    final cheese = extras.options.firstWhere((o) => o.name == 'جبنة');
+    final cheese = extras.options.firstWhere((o) => o.name == 'جبن');
 
     final priced = priceCart(db, [
       CartLine(
         key: 'k1',
         dishId: shawarma.id,
         qty: 2,
-        note: 'بدون مخلل',
+        note: 'بدون طرشي',
         selections: [
           CartSelection(groupId: size.id, optionIds: [large.id]),
           CartSelection(groupId: extras.id, optionIds: [cheese.id]),
@@ -125,14 +125,14 @@ void main() {
     ]);
 
     test('سطر واحد مسعّر', () => expect(priced.length, 1));
-    test('سعر الوحدة 28 + 12 + 4 = 44', () => expect(priced.first.unitPrice, 44));
-    test('إجمالي السطر 44 × 2 = 88', () => expect(priced.first.lineTotal, 88));
+    test('سعر الوحدة 4,000 + 2,000 + 750 = 6,750', () => expect(priced.first.unitPrice, 6750));
+    test('إجمالي السطر 6,750 × 2 = 13,500', () => expect(priced.first.lineTotal, 13500));
     test('أسماء الخيارات محفوظة', () => expect(priced.first.optionNames.length, 2));
 
-    test('فرق السعر السالب يخصم: 55 − 8 = 47', () {
+    test('فرق السعر السالب يخصم: 15,000 − 2,000 = 13,000', () {
       final kabsa = getDishWithOptions(db, 'dish_16')!;
       final meat = kabsa.groups.firstWhere((g) => g.name == 'نوع اللحم');
-      final beef = meat.options.firstWhere((o) => o.name == 'لحم بقر');
+      final beef = meat.options.firstWhere((o) => o.name == 'لحم عجل');
       final p2 = priceCart(db, [
         CartLine(
           key: 'k2',
@@ -144,10 +144,10 @@ void main() {
           ],
         ),
       ]);
-      expect(p2.first.unitPrice, 47);
+      expect(p2.first.unitPrice, 13000);
     });
 
-    test('عملة المطعم مضبوطة', () => expect(rukn(store).currency, 'SAR'));
+    test('عملة المطعم التجريبي الدينار العراقي', () => expect(rukn(store).currency, 'IQD'));
   });
 
   group('إنشاء طلب من طرف لطرف', () {
@@ -162,7 +162,7 @@ void main() {
         type: OrderType.pickup,
         tableId: null,
         customerName: 'تجربة',
-        customerPhone: '0551112223',
+        customerPhone: '07701112223',
         address: '',
         note: 'اختبار آلي',
         lines: const [
@@ -179,9 +179,11 @@ void main() {
       expect(order.order.orderNumber, seqBefore + 1, reason: 'رقم الطلب تسلسلي');
       expect(getOrdersWithItems(store.db, rest.id).length, before + 1);
       expect(order.status, OrderStatus.newOrder);
-      expect(order.order.subtotal, 33, reason: 'المجموع 14×2 + 5');
-      expect(order.order.taxAmount, 4.95, reason: 'الضريبة 15% من 33');
-      expect(order.order.total, 37.95);
+      expect(order.order.subtotal, 6500, reason: 'المجموع 3,000×2 + 500');
+      expect(order.order.taxAmount, 0, reason: 'لا ضريبة فوق أسعار المنيو');
+      expect(order.order.total, 6500);
+      expect(order.order.paymentMethod, PaymentMethod.cash, reason: 'أول طريقة يقبلها المطعم');
+      expect(order.order.paymentStatus, PaymentStatus.unpaid);
       expect(order.order.deliveryFee, 0);
       expect(order.items.first.item.dishName, 'حمص بالطحينة');
     });
@@ -189,17 +191,19 @@ void main() {
     test('تغيير السعر لا يغيّر الطلب القديم', () {
       store.updateDish('dish_1', (d) => d.price = 99);
       final after = getOrderWithItems(store.db, result.data!.orderId)!;
-      expect(after.items.first.item.unitPrice, 14);
-      expect(after.order.total, 37.95);
+      expect(after.items.first.item.unitPrice, 3000);
+      expect(after.order.total, 6500);
     });
 
-    test('الانتقال بين الحالات يعمل والمكتمل يُعلَّم مدفوعًا', () {
+    test('الانتقال بين الحالات يعمل، والإكمال وحده لا يعني الدفع', () {
       final id = result.data!.orderId;
       store.setOrderStatus(id, OrderStatus.preparing);
       store.setOrderStatus(id, OrderStatus.completed);
       final done = getOrderWithItems(store.db, id)!;
       expect(done.status, OrderStatus.completed);
-      expect(done.order.paymentStatus, PaymentStatus.paid);
+      expect(done.order.paymentStatus, PaymentStatus.unpaid);
+      expect(store.setPaymentStatus(id, PaymentStatus.paid).ok, isTrue, reason: 'تأكيد الكاشير');
+      expect(getOrderWithItems(store.db, id)!.order.paymentStatus, PaymentStatus.paid);
     });
   });
 
@@ -234,7 +238,7 @@ void main() {
           type: OrderType.pickup,
           tableId: null,
           customerName: 'تجربة',
-          customerPhone: '0551112223',
+          customerPhone: '07701112223',
           address: '',
           note: '',
           lines: const [
@@ -254,7 +258,7 @@ void main() {
 
     Result<({String orderId, int number})> order({
       required OrderType type,
-      String phone = '0551112223',
+      String phone = '07701112223',
       String address = '',
       String? tableId,
       required List<CartLine> lines,
@@ -275,7 +279,7 @@ void main() {
 
     test('سلة فارغة تُرفض', () => expect(order(type: OrderType.pickup, lines: []).ok, isFalse));
     test('طبق نافد يُرفض', () => expect(order(type: OrderType.pickup, lines: [one('dish_17')]).ok, isFalse));
-    test('جوال غير صالح يُرفض', () {
+    test('هاتف غير صالح يُرفض', () {
       expect(order(type: OrderType.pickup, phone: '12', lines: [one('dish_1')]).ok, isFalse);
     });
     test('عنوان ناقص للتوصيل يُرفض', () {
@@ -285,7 +289,7 @@ void main() {
       expect(order(type: OrderType.dineIn, lines: [one('dish_1')]).ok, isFalse);
     });
     test('أقل من الحد الأدنى يُرفض', () {
-      final r = order(type: OrderType.delivery, address: 'حي النرجس، شارع 15، مبنى 4', lines: [one('dish_30')]);
+      final r = order(type: OrderType.delivery, address: 'الكرادة، محلة 905، زقاق 12، دار 4', lines: [one('dish_30')]);
       expect(r.ok, isFalse);
     });
   });
@@ -293,23 +297,23 @@ void main() {
   group('الحسابات', () {
     final store = DataStore.memory();
 
-    test('كلمة مرور خاطئة تُرفض', () => expect(store.signIn('0551234567', 'wrong').ok, isFalse));
-    test('جوال غير مسجّل يُرفض', () => expect(store.signIn('0500000999', '123456').ok, isFalse));
+    test('كلمة مرور خاطئة تُرفض', () => expect(store.signIn('07701234567', 'wrong').ok, isFalse));
+    test('رقم غير مسجّل يُرفض', () => expect(store.signIn('07500000999', '123456').ok, isFalse));
     test('دخول صاحب المطعم ينجح والجلسة محفوظة', () {
-      final good = store.signIn('0551234567', '123456');
+      final good = store.signIn('07701234567', '123456');
       expect(good.ok && good.data == Role.owner, isTrue);
       expect(store.db.session, isNotNull);
     });
-    test('الأرقام العربية في الجوال تُقبل', () {
-      expect(store.signIn('٠٥٥١٢٣٤٥٦٧', '123456').ok, isTrue);
+    test('الأرقام العربية في الهاتف تُقبل', () {
+      expect(store.signIn('٠٧٧٠١٢٣٤٥٦٧', '123456').ok, isTrue);
     });
 
-    test('جوال مكرّر يُرفض في التسجيل', () {
+    test('رقم مكرّر يُرفض في التسجيل', () {
       final dup = store.signUp(
         const SignUpInput(
           ownerName: 'شخص',
           restaurantName: 'مطعم',
-          phone: '0551234567',
+          phone: '07701234567',
           password: '123456',
           slug: 'another',
         ),
@@ -322,7 +326,7 @@ void main() {
         const SignUpInput(
           ownerName: 'شخص',
           restaurantName: 'مطعم',
-          phone: '0509998887',
+          phone: '07809998887',
           password: '123456',
           slug: 'al-rukn',
         ),
@@ -333,11 +337,11 @@ void main() {
     test('تسجيل جديد ينجح بقسم مبدئي وخطة مجانية وعدّاد مهيّأ', () {
       final fresh = store.signUp(
         const SignUpInput(
-          ownerName: 'نورة',
-          restaurantName: 'بيت الكبسة',
-          phone: '0509998887',
+          ownerName: 'زينب',
+          restaurantName: 'بيت الدولمة',
+          phone: '07809998887',
           password: '123456',
-          slug: 'bait-alkabsa',
+          slug: 'bait-aldolma',
         ),
       );
       expect(fresh.ok, isTrue, reason: fresh.error);
@@ -349,8 +353,8 @@ void main() {
       final added = store.addDish(
         id,
         categoryId: db.categories.firstWhere((c) => c.restaurantId == id).id,
-        name: 'كبسة دجاج',
-        price: 35,
+        name: 'دولمة',
+        price: 12000,
       );
       expect(added.ok, isTrue);
     });
@@ -364,14 +368,14 @@ void main() {
     final admin = store.db.profiles.firstWhere((p) => p.role == Role.admin);
     final other = store.signUp(
       const SignUpInput(
-        ownerName: 'نورة',
-        restaurantName: 'بيت الكبسة',
-        phone: '0509998887',
+        ownerName: 'زينب',
+        restaurantName: 'بيت الدولمة',
+        phone: '07809998887',
         password: '123456',
-        slug: 'bait-alkabsa',
+        slug: 'bait-aldolma',
       ),
     );
-    store.signIn('0551234567', '123456');
+    store.signIn('07701234567', '123456');
 
     test('كلمة مرور خاطئة لا تحذف', () {
       expect(store.deleteAccount(owner.id, 'wrong').ok, isFalse);
@@ -449,7 +453,7 @@ void main() {
     final medium = size.options.firstWhere((o) => o.name == 'وسط');
     final kabsa = getDishWithOptions(db, 'dish_16')!;
     final meat = kabsa.groups.firstWhere((g) => g.name == 'نوع اللحم');
-    final beef = meat.options.firstWhere((o) => o.name == 'لحم بقر');
+    final beef = meat.options.firstWhere((o) => o.name == 'لحم عجل');
 
     Result<({String orderId, int number})> order(List<CartSelection> selections, [int qty = 1]) => store.createOrder(
       CreateOrderInput(
@@ -457,7 +461,7 @@ void main() {
         type: OrderType.pickup,
         tableId: null,
         customerName: 'تجربة',
-        customerPhone: '0551112223',
+        customerPhone: '07701112223',
         address: '',
         note: '',
         lines: [CartLine(key: 'vk', dishId: shawarma.id, qty: qty, note: '', selections: selections)],
@@ -500,12 +504,12 @@ void main() {
       expect(order(valid, maxLineQty + 1).ok, isFalse);
     });
 
-    test('الاختيار الصحيح يُقبل بسعر 28 + 6 = 34 وإجمالي 68', () {
+    test('الاختيار الصحيح يُقبل بسعر 4,000 + 1,000 = 5,000 وإجمالي 10,000', () {
       final good = order(valid, 2);
       expect(good.ok, isTrue, reason: good.error);
       final placed = getOrderWithItems(store.db, good.data!.orderId)!;
-      expect(placed.items.first.item.unitPrice, 34);
-      expect(placed.items.first.item.lineTotal, 68);
+      expect(placed.items.first.item.unitPrice, 5000);
+      expect(placed.items.first.item.lineTotal, 10000);
     });
 
     test('تدقيق السلة يفصل المرفوض ولا يحذفه بصمت', () {
@@ -526,12 +530,12 @@ void main() {
     const id = 'dish_12';
     double price() => getDish(store.db, id)!.price;
 
-    test('سعر الطبق المرجعي 28', () => expect(price(), 28));
+    test('سعر الطبق المرجعي 4,000', () => expect(price(), 4000));
     test('«السعر قبل الخفض» وحده أقل من السعر يُرفض', () {
       expect(store.updateDish(id, (d) => d.compareAtPrice = 1).ok, isFalse);
     });
     test('«السعر قبل الخفض» أعلى من السعر يُقبل', () {
-      expect(store.updateDish(id, (d) => d.compareAtPrice = 35).ok, isTrue);
+      expect(store.updateDish(id, (d) => d.compareAtPrice = 5000).ok, isTrue);
     });
     test('سعر غير رقمي أو سالب أو اسم فارغ أو طبق مفقود يُرفض', () {
       expect(store.updateDish(id, (d) => d.price = double.nan).ok, isFalse);
@@ -539,12 +543,136 @@ void main() {
       expect(store.updateDish(id, (d) => d.name = ' ').ok, isFalse);
       expect(store.updateDish('dish_nope', (d) => d.price = 10).ok, isFalse);
     });
-    test('السعر لم يتلوّث بالمحاولات المرفوضة', () => expect(price(), 28));
+    test('السعر لم يتلوّث بالمحاولات المرفوضة', () => expect(price(), 4000));
     test('خفض السعر تحت «السعر قبل الخفض» الحالي مسموح', () {
-      expect(store.updateDish(id, (d) => d.price = 25).ok, isTrue);
+      expect(store.updateDish(id, (d) => d.price = 3500).ok, isTrue);
     });
     test('رفع السعر فوق «السعر قبل الخفض» الحالي يُرفض', () {
-      expect(store.updateDish(id, (d) => d.price = 40).ok, isFalse);
+      expect(store.updateDish(id, (d) => d.price = 6000).ok, isFalse);
+    });
+  });
+
+  group('الدينار وأرقام الموبايل العراقية', () {
+    test('فواصل الآلاف للعرض', () => expect(formatAmount(1250000, 'IQD'), '1,250,000'));
+    test('الدينار بلا كسور', () => expect(formatAmount(8695.65, 'IQD'), '8,696'));
+    test('العملات الأخرى تحتفظ بالكسر', () => expect(formatAmount(12.5, 'USD'), '12.50'));
+    test('نص المال بالرمز العراقي', () => expect(formatMoney(25000, 'IQD'), '25,000 د.ع'));
+    test('حقول الإدخال بلا فواصل حتى لا يُقرأ «4,000» كأنه 4', () {
+      expect(formatNumber(4000), '4000');
+      expect(parseAmount(formatNumber(4000)), 4000);
+    });
+    test('الأرقام الهندية تُحوَّل', () => expect(normalizePhone('٠٧٧٠١٢٣٤٥٦٧'), '07701234567'));
+    test('الصيغة الدولية تُكتب محليًا', () {
+      expect(normalizePhone('+964 770 123 4567'), '07701234567');
+      expect(normalizePhone('009647701234567'), '07701234567');
+    });
+    test('الموبايل العراقي ١١ رقمًا بالضبط', () {
+      expect(isValidPhone('0770 123 4567'), isTrue);
+      expect(isValidPhone('0770123456'), isFalse);
+      expect(isValidPhone('077012345678'), isFalse);
+      expect(isValidPhone('+447911123456'), isTrue);
+      expect(isValidPhone('12'), isFalse);
+    });
+    test('الدخول بالصيغة الدولية للرقم نفسه ينجح', () {
+      expect(DataStore.memory().signIn('+964 770 123 4567', '123456').ok, isTrue);
+    });
+    test('الرقم نفسه بصيغته الدولية مكرّر في التسجيل', () {
+      final dup = DataStore.memory().signUp(
+        const SignUpInput(
+          ownerName: 'شخص',
+          restaurantName: 'مطعم',
+          phone: '+9647701234567',
+          password: '123456',
+          slug: 'another-2',
+        ),
+      );
+      expect(dup.ok, isFalse);
+    });
+    test('المطعم التجريبي عراقي بأسعار نهائية', () {
+      final r = rukn(DataStore.memory());
+      expect(r.name, 'الركن البغدادي');
+      expect(r.taxRate, 0);
+      expect(acceptedPaymentMethods(r), [PaymentMethod.cash, PaymentMethod.card]);
+    });
+    test('المطعم الجديد بالدينار وبلا ضريبة ويقبل النقد فقط', () {
+      final store = DataStore.memory();
+      final fresh = store.signUp(
+        const SignUpInput(
+          ownerName: 'زينب',
+          restaurantName: 'بيت الدولمة',
+          phone: '07809998887',
+          password: '123456',
+          slug: 'bait-aldolma',
+        ),
+      );
+      final r = store.db.restaurants.firstWhere((x) => x.id == fresh.data);
+      expect(r.currency, 'IQD');
+      expect(r.taxRate, 0);
+      expect(r.cashEnabled && !r.cardEnabled, isTrue);
+    });
+  });
+
+  group('طرق الدفع: نقدًا أو بطاقة', () {
+    final store = DataStore.memory();
+    final rest = rukn(store);
+    Result<({String orderId, int number})> place([PaymentMethod? method]) => store.createOrder(
+      CreateOrderInput(
+        restaurantId: rest.id,
+        type: OrderType.pickup,
+        tableId: null,
+        customerName: 'زينب',
+        customerPhone: '07712223334',
+        address: '',
+        note: '',
+        // ريش غنم 18,000 — بلا خيارات إجبارية
+        lines: const [CartLine(key: 'p', dishId: 'dish_9', qty: 1, note: '', selections: [])],
+        paymentMethod: method,
+      ),
+    );
+
+    test('طلب بالبطاقة يُقبل وتُحفظ طريقته', () {
+      final r = place(PaymentMethod.card);
+      expect(r.ok, isTrue, reason: r.error);
+      expect(getOrderWithItems(store.db, r.data!.orderId)!.order.paymentMethod, PaymentMethod.card);
+    });
+    test('الدفع الإلكتروني غير المتاح يُرفض', () => expect(place(PaymentMethod.online).ok, isFalse));
+    test('إطفاء البطاقة يرفض طلباتها ويُبقي النقد', () {
+      expect(store.updateRestaurant(rest.id, (r) => r.cardEnabled = false).ok, isTrue);
+      expect(place(PaymentMethod.card).ok, isFalse);
+      expect(place(PaymentMethod.cash).ok, isTrue);
+    });
+    test('لا يُطفأ آخر طريقة دفع', () {
+      expect(store.updateRestaurant(rest.id, (r) => r.cashEnabled = false).ok, isFalse);
+      expect(rukn(store).cashEnabled, isTrue);
+    });
+    test('بلا طريقة محددة تُؤخذ أول طريقة مقبولة', () {
+      store.updateRestaurant(rest.id, (r) => r.cardEnabled = true);
+      expect(store.updateRestaurant(rest.id, (r) => r.cashEnabled = false).ok, isTrue);
+      final r = place();
+      expect(r.ok, isTrue, reason: r.error);
+      expect(getOrderWithItems(store.db, r.data!.orderId)!.order.paymentMethod, PaymentMethod.card);
+    });
+    test('تأكيد الدفع يدوي ولا يُسجَّل على طلب ملغي', () {
+      final id = place(PaymentMethod.card).data!.orderId;
+      store.setOrderStatus(id, OrderStatus.completed);
+      expect(getOrderWithItems(store.db, id)!.order.paymentStatus, PaymentStatus.unpaid);
+      expect(store.setPaymentStatus(id, PaymentStatus.paid).ok, isTrue);
+      expect(getOrderWithItems(store.db, id)!.order.paymentStatus, PaymentStatus.paid);
+      final cancelled = place(PaymentMethod.card).data!.orderId;
+      store.setOrderStatus(cancelled, OrderStatus.cancelled);
+      expect(store.setPaymentStatus(cancelled, PaymentStatus.paid).ok, isFalse);
+    });
+    test('نسخة قديمة بلا حقول الدفع تُقرأ كنقد فقط', () {
+      final old = Restaurant.fromJson(const {'id': 'x', 'slug': 'x', 'name': 'x'});
+      expect(acceptedPaymentMethods(old), [PaymentMethod.cash]);
+    });
+    test('المقبوض وغير المقبوض يساويان الإيراد', () {
+      final s = reportStats(DataStore.memory().db, 'rest_demo', 7);
+      final split = s.collected.values.fold(0.0, (a, b) => a + b.revenue) + s.uncollected.revenue;
+      expect((split - s.revenue).abs(), lessThan(0.011));
+      expect(s.collected[PaymentMethod.card]!.orders, greaterThan(0));
+      expect(s.collected[PaymentMethod.cash]!.orders, greaterThan(0));
+      expect(s.uncollected.orders, greaterThan(0));
     });
   });
 

@@ -35,7 +35,7 @@ void main() {
     final store = DataStore.memory(db);
 
     await tester.pumpWidget(SufraApp(store: store, prefs: prefs, carts: CartRegistry(sp)));
-    store.signIn('0551234567', '123456');
+    store.signIn('07701234567', '123456');
     // الرئيسية فيها نقاط نابضة (المطعم مفتوح، طلبات حيّة): لو دارت لما استقرّ الإطار أبدًا
     await tester.pumpAndSettle();
     expect(find.text('ماذا تريد أن تستخدم الآن؟'), findsOneWidget);

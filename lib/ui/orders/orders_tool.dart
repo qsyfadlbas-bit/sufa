@@ -476,8 +476,19 @@ class OrderCard extends StatelessWidget {
                       currency: restaurant.currency,
                       style: txt(15, color: p.ink, weight: FontWeight.w700),
                     ),
-                    end: o.customerPhone.isEmpty ? null : Text(ltr(o.customerPhone), style: txt(12, color: p.inkFaint)),
+                    end: Text(
+                      paymentLabel(o),
+                      style: txt(
+                        12,
+                        color: o.paymentStatus == PaymentStatus.paid ? p.basil : p.ember,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
                   ),
+                  if (o.customerPhone.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(ltr(o.customerPhone), style: txt(12, color: p.inkFaint)),
+                  ],
                 ],
               ),
             ),
@@ -488,7 +499,13 @@ class OrderCard extends StatelessWidget {
               child: InkWell(
                 onTap: () {
                   HapticFeedback.mediumImpact();
-                  context.read<DataStore>().setOrderStatus(o.id, next);
+                  final store = context.read<DataStore>();
+                  // التسليم هو لحظة القبض عادةً: زر واحد يؤكّد الاثنين، والنص يقولها
+                  // صراحة. من يريد الإكمال بلا دفع يفعله من تفاصيل الطلب.
+                  if (next == OrderStatus.completed && o.paymentStatus != PaymentStatus.paid) {
+                    store.setPaymentStatus(o.id, PaymentStatus.paid);
+                  }
+                  store.setOrderStatus(o.id, next);
                 },
                 child: SizedBox(
                   height: 46,
@@ -501,12 +518,19 @@ class OrderCard extends StatelessWidget {
                         color: o.status == OrderStatus.ready ? p.surface : p.onSaffron,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        orderStatusLabel[next]!,
-                        style: txt(
-                          14.5,
-                          color: o.status == OrderStatus.ready ? p.surface : p.onSaffron,
-                          weight: FontWeight.w700,
+                      // النص أطول من «مكتمل»: يُقصّ بنقاط بدل أن يفيض مع الخط المكبّر
+                      Flexible(
+                        child: Text(
+                          next == OrderStatus.completed && o.paymentStatus != PaymentStatus.paid
+                              ? 'استلم المبلغ (${paymentMethodLabel[o.paymentMethod]}) وأكمل'
+                              : orderStatusLabel[next]!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: txt(
+                            14.5,
+                            color: o.status == OrderStatus.ready ? p.surface : p.onSaffron,
+                            weight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -586,10 +610,7 @@ class _OrderDetailBody extends StatelessWidget {
             Tag(orderTypeLabel[o.type]!, tone: Tone.saffron),
             if (o.tableLabel != null) Tag(o.tableLabel!),
             Tag(orderStatusLabel[o.status]!, tone: _statusTone(o.status)),
-            Tag(
-              '${o.paymentStatus == PaymentStatus.paid ? 'مدفوع' : 'غير مدفوع'} · كاش',
-              tone: o.paymentStatus == PaymentStatus.paid ? Tone.basil : Tone.ember,
-            ),
+            Tag(paymentLabel(o), tone: o.paymentStatus == PaymentStatus.paid ? Tone.basil : Tone.ember),
           ],
         ),
         const SizedBox(height: 16),
@@ -703,7 +724,7 @@ class _OrderDetailBody extends StatelessWidget {
                                       (op) =>
                                           op.optionName +
                                           (op.priceDelta != 0
-                                              ? ' (${ltr('${op.priceDelta > 0 ? '+' : '−'}${formatNumber(op.priceDelta.abs())}')})'
+                                              ? ' (${ltr('${op.priceDelta > 0 ? '+' : '−'}${formatAmount(op.priceDelta.abs(), o.currency)}')})'
                                               : ''),
                                     )
                                     .join(' · '),
@@ -825,6 +846,33 @@ class _OrderDetailActions extends StatelessWidget {
               toast('صار «${orderStatusLabel[next]}»');
             },
           ),
+          const SizedBox(height: 8),
+        ],
+        // تأكيد الدفع يدوي ومنفصل عن مرحلة الطلب: الإكمال يخص المطبخ، والقبض يخص الصندوق
+        if (o.status != OrderStatus.cancelled) ...[
+          if (o.paymentStatus == PaymentStatus.paid)
+            AppButton(
+              label: 'تراجع عن تأكيد الدفع',
+              icon: Icons.undo_rounded,
+              size: BtnSize.sm,
+              expand: true,
+              onPressed: () {
+                store.setPaymentStatus(o.id, PaymentStatus.unpaid);
+                toast('أُلغي تأكيد الدفع');
+              },
+            )
+          else
+            AppButton(
+              label: 'استلمت المبلغ (${paymentMethodLabel[o.paymentMethod]})',
+              icon: Icons.payments_rounded,
+              tone: BtnTone.success,
+              expand: true,
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                final result = store.setPaymentStatus(o.id, PaymentStatus.paid);
+                toast(result.ok ? 'سُجّل الدفع' : result.error!);
+              },
+            ),
           const SizedBox(height: 8),
         ],
         Row(

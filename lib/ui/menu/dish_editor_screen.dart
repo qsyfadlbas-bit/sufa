@@ -861,23 +861,32 @@ class _NoPhoto extends StatelessWidget {
       color: p.surface2.withValues(alpha: .7),
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(color: p.saffronTint, shape: BoxShape.circle),
-              child: Icon(Icons.add_a_photo_outlined, color: p.saffron, size: 27),
+        // إطار الصورة ثابت الحجم: بالخط المكبّر تصغر الدعوة كلها داخله
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(color: p.saffronTint, shape: BoxShape.circle),
+                    child: Icon(Icons.add_a_photo_outlined, color: p.saffron, size: 27),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'أضف صورة للطبق',
+                    style: txt(15, color: p.ink, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text('الأطباق المصوّرة تجذب الطلب أكثر', style: txt(12.5, color: p.inkFaint)),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'أضف صورة للطبق',
-              style: txt(15, color: p.ink, weight: FontWeight.w700),
-            ),
-            const SizedBox(height: 2),
-            Text('الأطباق المصوّرة تجذب الطلب أكثر', style: txt(12.5, color: p.inkFaint)),
-          ],
+          ),
         ),
       ),
     );

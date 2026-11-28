@@ -41,6 +41,23 @@ class _ReportsToolState extends State<ReportsTool> {
 
         final byRevenue = [...stats.topDishes]..sort((a, b) => b.revenue.compareTo(a.revenue));
 
+        // تقفيل الصندوق: ما قُبض نقدًا يُطابَق مع الدرج، وما قُبض بالبطاقة مع كشف جهاز الدفع
+        final paymentItems = [
+          for (final m in PaymentMethod.values)
+            if (stats.collected[m]!.orders > 0)
+              BarItem(
+                label: 'مقبوض ${paymentMethodLabel[m]}',
+                value: stats.collected[m]!.revenue,
+                note: countOf(stats.collected[m]!.orders, nOrder),
+              ),
+          if (stats.uncollected.orders > 0)
+            BarItem(
+              label: 'لم يُؤكَّد دفعه بعد',
+              value: stats.uncollected.revenue,
+              note: countOf(stats.uncollected.orders, nOrder),
+            ),
+        ];
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
           children: [
@@ -127,6 +144,27 @@ class _ReportsToolState extends State<ReportsTool> {
                 currency: currency,
                 showMoney: true,
                 emptyLabel: 'لا طلبات في هذه الفترة.',
+              ),
+            ),
+            const SizedBox(height: 14),
+            SurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BarList(
+                    title: 'المقبوض حسب طريقة الدفع',
+                    items: paymentItems,
+                    unitLabel: 'إيراد',
+                    currency: currency,
+                    showMoney: true,
+                    emptyLabel: 'لا طلبات في هذه الفترة.',
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '«مقبوض» = أكّد الكاشير استلام المبلغ. طابِق النقد مع الدرج، والبطاقة مع كشف جهاز الدفع.',
+                    style: txt(11.5, color: p.inkFaint),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 14),

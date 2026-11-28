@@ -344,38 +344,42 @@ class _TableCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                tooltip: 'انسخ رابط الطاولة',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy_rounded, size: 19),
-                onPressed: () async {
-                  await copyText(url);
-                  toast('نُسخ رابط ${table.label}');
-                },
-              ),
-              IconButton(
-                tooltip: 'شارك الرمز',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.ios_share_rounded, size: 19),
-                onPressed: onShare,
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'خيارات الطاولة',
-                icon: const Icon(Icons.more_horiz_rounded, size: 20),
-                onSelected: (v) => _onAction(context, v),
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'rename', child: Text('أعد التسمية')),
-                  const PopupMenuItem(value: 'regenerate', child: Text('جدّد الرمز')),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('احذف الطاولة', style: TextStyle(color: p.sumac)),
-                  ),
-                ],
-              ),
-            ],
+          // تصغر الأزرار معًا في البطاقة الضيقة بدل أن تخرج عن حدّها
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'انسخ رابط الطاولة',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.copy_rounded, size: 19),
+                  onPressed: () async {
+                    await copyText(url);
+                    toast('نُسخ رابط ${table.label}');
+                  },
+                ),
+                IconButton(
+                  tooltip: 'شارك الرمز',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.ios_share_rounded, size: 19),
+                  onPressed: onShare,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'خيارات الطاولة',
+                  icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                  onSelected: (v) => _onAction(context, v),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'rename', child: Text('أعد التسمية')),
+                    const PopupMenuItem(value: 'regenerate', child: Text('جدّد الرمز')),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('احذف الطاولة', style: TextStyle(color: p.sumac)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

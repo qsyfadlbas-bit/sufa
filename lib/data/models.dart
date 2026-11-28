@@ -64,8 +64,11 @@ enum OrderStatus {
   static OrderStatus parse(Object? v) => values.firstWhere((e) => e.wire == v, orElse: () => OrderStatus.newOrder);
 }
 
+/// cash = نقدًا (يدوي، يؤكّده الكاشير) · card = بطاقة (ماستر كارد/فيزا/كي كارد)
+/// عبر جهاز الدفع عند الاستلام · online = بوابة إلكترونية، محجوز لربط لاحق.
 enum PaymentMethod {
   cash('cash'),
+  card('card'),
   online('online');
 
   const PaymentMethod(this.wire);
@@ -160,6 +163,8 @@ class Restaurant {
     required this.deliveryEnabled,
     required this.deliveryFee,
     required this.minOrder,
+    this.cashEnabled = true,
+    this.cardEnabled = false,
     required this.isActive,
     required this.planId,
     required this.createdAt,
@@ -188,6 +193,12 @@ class Restaurant {
   bool deliveryEnabled;
   double deliveryFee;
   double minOrder;
+
+  /// يقبل الدفع نقدًا (يدوي): على الطاولة أو عند الاستلام أو للمندوب
+  bool cashEnabled;
+
+  /// يقبل الدفع بالبطاقة عبر جهاز الدفع (POS) عند الاستلام
+  bool cardEnabled;
   bool isActive;
   String planId;
   String createdAt;
@@ -205,7 +216,7 @@ class Restaurant {
       coverUrl: _strOrNull(j['cover_url']),
       themeColor: _str(j['theme_color'], '#a96a00'),
       template: MenuTemplate.parse(j['template']),
-      currency: _str(j['currency'], 'SAR'),
+      currency: _str(j['currency'], 'IQD'),
       taxRate: _num(j['tax_rate']),
       taxIncluded: _bool(j['tax_included']),
       // جدول الأوقات يُفهرس بيوم الأسبوع، فلا بد أن يكون سبعة أيام
@@ -217,6 +228,9 @@ class Restaurant {
       deliveryEnabled: _bool(j['delivery_enabled']),
       deliveryFee: _num(j['delivery_fee']),
       minOrder: _num(j['min_order']),
+      // نسخ ما قبل طرق الدفع كانت تقبل النقد وحده
+      cashEnabled: _bool(j['cash_enabled'], true),
+      cardEnabled: _bool(j['card_enabled']),
       isActive: _bool(j['is_active'], true),
       planId: _str(j['plan_id'], 'plan_free'),
       createdAt: _str(j['created_at']),
@@ -243,6 +257,8 @@ class Restaurant {
     'delivery_enabled': deliveryEnabled,
     'delivery_fee': _jsonNum(deliveryFee),
     'min_order': _jsonNum(minOrder),
+    'cash_enabled': cashEnabled,
+    'card_enabled': cardEnabled,
     'is_active': isActive,
     'plan_id': planId,
     'created_at': createdAt,
@@ -570,7 +586,7 @@ class Order {
     taxAmount: _num(j['tax_amount']),
     deliveryFee: _num(j['delivery_fee']),
     total: _num(j['total']),
-    currency: _str(j['currency'], 'SAR'),
+    currency: _str(j['currency'], 'IQD'),
     paymentMethod: PaymentMethod.parse(j['payment_method']),
     paymentStatus: PaymentStatus.parse(j['payment_status']),
     createdAt: _str(j['created_at']),

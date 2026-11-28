@@ -82,10 +82,13 @@ class PlansTool extends StatelessWidget {
                       ? Text('مجانية', style: heading(22, color: p.saffron))
                       : Row(
                           children: [
-                            MoneyText(
-                              plan.price,
-                              currency: 'SAR',
-                              style: heading(22, color: p.saffron),
+                            // أسعار الدينار طويلة (25,000): Flexible يسمح للمبلغ أن يصغر بدل أن يفيض
+                            Flexible(
+                              child: MoneyText(
+                                plan.price,
+                                currency: defaultCurrency,
+                                style: heading(22, color: p.saffron),
+                              ),
                             ),
                             const SizedBox(width: 6),
                             Text(

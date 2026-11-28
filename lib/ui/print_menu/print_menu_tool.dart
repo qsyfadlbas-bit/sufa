@@ -103,11 +103,11 @@ void _update(AppPrefs prefs, String restaurantId, Map<String, Object?> patch) =>
 String _defaultNote(Restaurant r) {
   if (r.taxRate <= 0) return '';
   return r.taxIncluded
-      ? 'جميع الأسعار شاملة ضريبة القيمة المضافة'
-      : 'تُضاف ضريبة القيمة المضافة ${formatNumber(r.taxRate)}٪ إلى الأسعار';
+      ? 'جميع الأسعار شاملة الضريبة'
+      : 'تُضاف ضريبة ${formatNumber(r.taxRate)}٪ إلى الأسعار';
 }
 
-String _signed(double n) => '${n > 0 ? '+' : '−'}${formatNumber(round2(n.abs()))}';
+String _signed(double n) => '${n > 0 ? '+' : '−'}${groupDigits(round2(n.abs()))}';
 
 /// الورق لا يفتح نافذة خيارات، فتُكتب الخيارات تحت الطبق.
 /// أول مجموعة إجبارية بفروق سعر (الحجم غالبًا) تُكتب بأسعارها الكاملة
@@ -126,7 +126,7 @@ List<OptionLine> _describeOptions(DB db, Dish dish) {
               (
                 name: o.name,
                 price: absolute
-                    ? formatNumber(round2(dish.price + o.priceDelta))
+                    ? groupDigits(round2(dish.price + o.priceDelta))
                     : o.priceDelta == 0
                     ? null
                     : _signed(o.priceDelta),
@@ -203,12 +203,15 @@ class _PrintMenuToolState extends State<PrintMenuTool> {
 
   Future<List<Uint8List>> _render(SheetContext ctx, List<PagePlan> plan, SheetLookup lookup, List<int> indexes) async {
     // الصور تُفكّ مسبقًا فتظهر في الصورة المصدّرة من أول رسم
+    // التجهيز قد يطول: إن غادر المستخدم الشاشة نتوقف بصمت، فخروجه ليس خطأً يُبلَّغ به
     final providers = [?dataImage(ctx.logo), for (final d in lookup.dishes.values) ?dataImage(d.image)];
     for (final provider in providers) {
+      if (!mounted) return const [];
       await precacheImage(provider, context);
     }
     final out = <Uint8List>[];
     for (final (n, i) in indexes.indexed) {
+      if (!mounted) return const [];
       setState(() => _busy = indexes.length > 1 ? 'جارٍ التجهيز ${n + 1} من ${indexes.length}…' : 'جارٍ التجهيز…');
       out.add(
         await renderToPng(
@@ -225,6 +228,7 @@ class _PrintMenuToolState extends State<PrintMenuTool> {
   Future<void> _print(SheetContext ctx, List<PagePlan> plan, SheetLookup lookup, String name) async {
     try {
       final pngs = await _render(ctx, plan, lookup, [for (var i = 0; i < plan.length; i++) i]);
+      if (!mounted) return;
       setState(() => _busy = 'جارٍ فتح الطباعة…');
       final pdf = await imagesToPdf(pngs, format: PdfPageFormat.a4);
       await printPdf(pdf, name: 'منيو $name');
@@ -238,6 +242,7 @@ class _PrintMenuToolState extends State<PrintMenuTool> {
   Future<void> _share(SheetContext ctx, List<PagePlan> plan, SheetLookup lookup, String slug, List<int> indexes) async {
     try {
       final pngs = await _render(ctx, plan, lookup, indexes);
+      if (!mounted) return;
       await shareFiles([
         for (final (n, png) in pngs.indexed)
           (png, plan.length > 1 ? '$slug-menu-${indexes[n] + 1}.png' : '$slug-menu.png'),

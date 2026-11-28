@@ -23,7 +23,10 @@ Restaurant? getRestaurantById(DB db, String? id) => id == null ? null : _find(db
 
 Profile? getProfileById(DB db, String id) => _find(db.profiles, (p) => p.id == id);
 
-Profile? getProfileByPhone(DB db, String phone) => _find(db.profiles, (p) => p.phone == phone);
+Profile? getProfileByPhone(DB db, String phone) {
+  final wanted = normalizePhone(phone);
+  return _find(db.profiles, (p) => normalizePhone(p.phone) == wanted);
+}
 
 Profile? getSessionProfile(DB db) {
   final session = db.session;
@@ -268,6 +271,8 @@ class ReportStats {
     required this.avgOrder,
     required this.cancelled,
     required this.byType,
+    required this.collected,
+    required this.uncollected,
     required this.topDishes,
     required this.daily,
     required this.busiestHour,
@@ -278,6 +283,12 @@ class ReportStats {
   final double avgOrder;
   final int cancelled;
   final Map<OrderType, TypeStat> byType;
+
+  /// ما قُبض فعلًا (أكّده الكاشير) مفصّلًا حسب طريقة الدفع — أساس تقفيل الصندوق
+  final Map<PaymentMethod, TypeStat> collected;
+
+  /// طلبات غير ملغاة لم يُؤكَّد دفعها بعد
+  final TypeStat uncollected;
   final List<TopDish> topDishes;
   final List<DayPoint> daily;
   final int? busiestHour;
@@ -299,6 +310,14 @@ ReportStats reportStats(DB db, String restaurantId, int days) {
     final stat = byType[order.type]!;
     stat.orders += 1;
     stat.revenue = round2(stat.revenue + order.total);
+  }
+
+  final collected = {for (final m in PaymentMethod.values) m: TypeStat()};
+  final uncollected = TypeStat();
+  for (final order in counted) {
+    final bucket = order.paymentStatus == PaymentStatus.paid ? collected[order.paymentMethod]! : uncollected;
+    bucket.orders += 1;
+    bucket.revenue = round2(bucket.revenue + order.total);
   }
 
   final tally = <String, TopDish>{};
@@ -345,6 +364,8 @@ ReportStats reportStats(DB db, String restaurantId, int days) {
     avgOrder: counted.isEmpty ? 0 : round2(revenue / counted.length),
     cancelled: all.length - counted.length,
     byType: byType,
+    collected: collected,
+    uncollected: uncollected,
     topDishes: topDishes,
     daily: daily,
     busiestHour: busiestHour,

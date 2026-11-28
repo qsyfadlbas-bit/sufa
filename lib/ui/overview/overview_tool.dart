@@ -257,13 +257,15 @@ class _OverviewToolState extends State<OverviewTool> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
                                         Text(
                                           ltr('#${order.order.orderNumber}'),
                                           style: heading(15, color: p.ink, weight: FontWeight.w700),
                                         ),
-                                        const SizedBox(width: 8),
                                         Tag(
                                           orderStatusLabel[order.status]!,
                                           tone: switch (order.status) {
@@ -292,10 +294,14 @@ class _OverviewToolState extends State<OverviewTool> {
                                   ],
                                 ),
                               ),
-                              MoneyText(
-                                order.order.total,
-                                currency: order.order.currency,
-                                style: txt(14, color: p.ink),
+                              const SizedBox(width: 8),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .4),
+                                child: MoneyText(
+                                  order.order.total,
+                                  currency: order.order.currency,
+                                  style: txt(14, color: p.ink),
+                                ),
                               ),
                             ],
                           ),

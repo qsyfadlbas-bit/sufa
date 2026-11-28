@@ -188,22 +188,22 @@ class _DishSheetState extends State<_DishSheet> {
                           Text(d.description, style: txt(14.5, color: p.inkSoft, height: 1.75)),
                         ],
                         const SizedBox(height: 10),
-                        Row(
+                        Wrap(
+                          spacing: 10,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             MoneyText(
                               d.price,
                               currency: currency,
                               style: heading(20, color: brand.brand),
                             ),
-                            if (d.compareAtPrice != null) ...[
-                              const SizedBox(width: 10),
+                            if (d.compareAtPrice != null)
                               MoneyText(
                                 d.compareAtPrice!,
                                 currency: currency,
                                 strike: true,
                                 style: txt(14.5, color: p.inkFaint),
                               ),
-                            ],
                           ],
                         ),
                         for (final group in dish.groups) ...[
@@ -330,21 +330,31 @@ class _GroupPicker extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              group.name,
-              style: txt(15, color: p.ink, weight: FontWeight.w700),
+            // الوسم بجانب الاسم، وينزل تحته إن طال الاسم
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    group.name,
+                    style: txt(15, color: p.ink, weight: FontWeight.w700),
+                  ),
+                  if (group.isRequired)
+                    Tag('مطلوب', tone: invalid ? Tone.sumac : Tone.neutral, dense: true)
+                  else
+                    Text('اختياري', style: txt(12, color: p.inkFaint)),
+                ],
+              ),
             ),
-            const SizedBox(width: 8),
-            if (group.isRequired)
-              Tag('مطلوب', tone: invalid ? Tone.sumac : Tone.neutral, dense: true)
-            else
-              Text('اختياري', style: txt(12, color: p.inkFaint)),
-            const Spacer(),
-            if (!single && group.maxSelect > 0)
+            if (!single && group.maxSelect > 0) ...[
+              const SizedBox(width: 8),
               Text(
                 ltr('${chosen.length}/${group.maxSelect}'),
                 style: txt(12.5, color: p.inkFaint, weight: FontWeight.w600),
               ),
+            ],
           ],
         ),
         const SizedBox(height: 8),
@@ -383,24 +393,30 @@ class _GroupPicker extends StatelessWidget {
                                 Expanded(
                                   child: Text(option.name, style: txt(14.5, color: p.ink)),
                                 ),
-                                if (option.priceDelta != 0)
-                                  Text.rich(
-                                    TextSpan(
-                                      children: [
-                                        TextSpan(text: option.priceDelta > 0 ? '+' : '−'),
-                                        WidgetSpan(
-                                          alignment: PlaceholderAlignment.baseline,
-                                          baseline: TextBaseline.alphabetic,
-                                          child: MoneyText(
-                                            option.priceDelta.abs(),
-                                            currency: currency,
-                                            style: txt(13, color: p.inkSoft, weight: FontWeight.w600),
+                                if (option.priceDelta != 0) ...[
+                                  const SizedBox(width: 8),
+                                  // حدّ لفرق السعر يُبقي لاسم الخيار مكانه
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .35),
+                                    child: Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(text: option.priceDelta > 0 ? '+' : '−'),
+                                          WidgetSpan(
+                                            alignment: PlaceholderAlignment.baseline,
+                                            baseline: TextBaseline.alphabetic,
+                                            child: MoneyText(
+                                              option.priceDelta.abs(),
+                                              currency: currency,
+                                              style: txt(13, color: p.inkSoft, weight: FontWeight.w600),
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
+                                      style: txt(13, color: p.inkSoft, weight: FontWeight.w600),
                                     ),
-                                    style: txt(13, color: p.inkSoft, weight: FontWeight.w600),
                                   ),
+                                ],
                               ],
                             ),
                           ),

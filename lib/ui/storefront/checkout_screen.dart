@@ -30,6 +30,18 @@ const _typeIcon = {
   OrderType.delivery: Icons.delivery_dining_rounded,
 };
 
+const _paymentHint = {
+  PaymentMethod.cash: 'يدويًا عند الاستلام — بلا أي بيانات بطاقة',
+  PaymentMethod.card: cardBrands,
+  PaymentMethod.online: 'غير متاح بعد',
+};
+
+const _paymentIcon = {
+  PaymentMethod.cash: Icons.payments_rounded,
+  PaymentMethod.card: Icons.credit_card_rounded,
+  PaymentMethod.online: Icons.language_rounded,
+};
+
 /// إتمام الطلب — مقابل /m/[slug]/checkout في الموقع
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.slug, required this.mode});
@@ -43,6 +55,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   OrderType? _chosen;
+  PaymentMethod? _chosenPayment;
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
@@ -89,6 +102,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (restaurant.deliveryEnabled) OrderType.delivery,
           ];
           final type = _chosen != null && available.contains(_chosen) ? _chosen : available.firstOrNull;
+
+          // طرق الدفع بالمنطق نفسه: لو أطفأ المطعم البطاقة رجع الاختيار للنقد تلقائيًا
+          final payments = acceptedPaymentMethods(restaurant);
+          final payment = _chosenPayment != null && payments.contains(_chosenPayment)
+              ? _chosenPayment!
+              : payments.first;
 
           final audit = auditCart(db, _cart.lines);
           final scaffoldBar = AppBar(
@@ -159,6 +178,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 address: _address.text,
                 note: _note.text,
                 lines: _cart.lines,
+                paymentMethod: payment,
               ),
             );
             if (!result.ok) {
@@ -220,8 +240,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   for (final option in available)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: _TypeTile(
-                        type: option,
+                      child: _ChoiceTile(
+                        icon: _typeIcon[option]!,
+                        hint: _typeHint[option]!,
                         selected: type == option,
                         label: option == OrderType.dineIn && table != null
                             ? '${orderTypeLabel[option]} — ${table.label}'
@@ -261,18 +282,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     label: 'الاسم',
                     child: AppTextField(
                       controller: _name,
-                      hint: 'مثال: فيصل',
+                      hint: 'مثال: علي',
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.name],
                     ),
                   ),
                   const SizedBox(height: 14),
                   LabeledField(
-                    label: 'رقم الجوال',
+                    label: 'رقم الموبايل',
                     hint: 'يتصل بك المطعم عليه إذا احتاج.',
                     child: AppTextField(
                       controller: _phone,
-                      hint: '05xxxxxxxx',
+                      hint: phonePlaceholder,
                       ltr: true,
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.next,
@@ -283,10 +304,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 14),
                     LabeledField(
                       label: 'العنوان',
-                      hint: 'الحي، الشارع، رقم المبنى، والدور.',
+                      hint: 'المنطقة، المحلة، الزقاق، رقم الدار، وأقرب نقطة دالة.',
                       child: AppTextField(
                         controller: _address,
-                        hint: 'حي النرجس، شارع الأمير سلطان، عمارة 12، الدور 3',
+                        hint: 'الكرادة، محلة 905، زقاق 12، دار 4 — قرب ساحة كهرمانة',
                         maxLines: 3,
                         minLines: 2,
                         autofillHints: const [AutofillHints.fullStreetAddress],
@@ -295,9 +316,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ],
                 ],
                 const SizedBox(height: 22),
+                Text(
+                  'طريقة الدفع',
+                  style: txt(15, color: p.ink, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                for (final method in payments)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _ChoiceTile(
+                      icon: _paymentIcon[method]!,
+                      label: paymentMethodLabel[method]!,
+                      hint: _paymentHint[method]!,
+                      selected: payment == method,
+                      // طريقة واحدة لا تحتاج اختيارًا، لكنها تُعرض ليعرف العميل كيف يدفع
+                      onTap: payments.length > 1 ? () => setState(() => _chosenPayment = method) : null,
+                    ),
+                  ),
+                const SizedBox(height: 14),
                 LabeledField(
                   label: 'ملاحظة على الطلب',
-                  hint: 'اختياري — مثل «أجي بعد نصف ساعة».',
+                  hint: 'اختياري — مثل «أجي أستلمه بعد نص ساعة».',
                   child: AppTextField(controller: _note, maxLines: 3, minLines: 2, maxLength: 200),
                 ),
                 const SizedBox(height: 22),
@@ -352,7 +391,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     if (deliveryFee > 0) ('رسوم التوصيل', bill.deliveryFee),
                   ],
                   total: bill.total,
-                  footnote: 'الدفع كاش عند الاستلام.',
+                  footnote: paymentHint(payment, type),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
@@ -372,14 +411,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 /// اسم مسار صفحة المنيو — الرجوع بعد إرسال الطلب يتوقف عنده
 const storefrontRouteName = 'storefront';
 
-class _TypeTile extends StatelessWidget {
-  const _TypeTile({required this.type, required this.selected, required this.label, required this.onTap, this.fee});
+/// صف اختيار بنقطة راديو بلون هوية المطعم — لنوع الطلب وطريقة الدفع
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    required this.icon,
+    required this.hint,
+    required this.selected,
+    required this.label,
+    required this.onTap,
+    this.fee,
+  });
 
-  final OrderType type;
+  final IconData icon;
+  final String hint;
   final bool selected;
   final String label;
   final String? fee;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -393,17 +441,19 @@ class _TypeTile extends StatelessWidget {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(Radii.md),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               RadioDot(selected: selected, color: brand.brand),
               const SizedBox(width: 12),
-              Icon(_typeIcon[type], size: 22, color: selected ? brand.brand : p.inkSoft),
+              Icon(icon, size: 22, color: selected ? brand.brand : p.inkSoft),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -413,7 +463,7 @@ class _TypeTile extends StatelessWidget {
                       label,
                       style: txt(14.5, color: p.ink, weight: FontWeight.w700),
                     ),
-                    Text(_typeHint[type]!, style: txt(12.5, color: p.inkFaint)),
+                    Text(hint, style: txt(12.5, color: p.inkFaint)),
                   ],
                 ),
               ),

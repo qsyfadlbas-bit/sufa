@@ -196,7 +196,10 @@ class CartScreen extends StatelessWidget {
                                         style: txt(12.5, color: p.inkSoft),
                                       ),
                                     const SizedBox(height: 8),
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
                                         NumberStepper(
                                           value: line.qty,
@@ -205,7 +208,6 @@ class CartScreen extends StatelessWidget {
                                           max: maxLineQty,
                                           onChanged: (q) => cart.setQty(line.key, q),
                                         ),
-                                        const SizedBox(width: 8),
                                         IconBtn(
                                           icon: Icons.delete_outline_rounded,
                                           tooltip: 'احذف من السلة',
@@ -219,20 +221,30 @@ class CartScreen extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  MoneyText(
-                                    line.lineTotal,
-                                    currency: currency,
-                                    style: txt(14.5, color: p.ink, weight: FontWeight.w700),
-                                  ),
-                                  if (line.qty > 1)
-                                    Text(
-                                      '${formatMoney(line.unitPrice, currency)} × ${line.qty}',
-                                      style: txt(11.5, color: p.inkFaint),
+                              // حدّ للمبلغ يُبقي لعدّاد الكمية مكانه مهما كبر الرقم أو الخط
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .3),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    MoneyText(
+                                      line.lineTotal,
+                                      currency: currency,
+                                      style: txt(14.5, color: p.ink, weight: FontWeight.w700),
                                     ),
-                                ],
+                                    if (line.qty > 1)
+                                      // سطر واحد يصغر، فلا ينقسم الرقم على سطرين
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '${formatMoney(line.unitPrice, currency)} × ${line.qty}',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: txt(11.5, color: p.inkFaint),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -246,7 +258,7 @@ class CartScreen extends StatelessWidget {
                             ('المجموع', bill.subtotal),
                             if (restaurant.taxRate > 0)
                               (
-                                'ضريبة القيمة المضافة ${ltr(formatNumber(restaurant.taxRate))}%${restaurant.taxIncluded ? ' (مشمولة)' : ''}',
+                                'ضريبة ${ltr(formatNumber(restaurant.taxRate))}%${restaurant.taxIncluded ? ' (مشمولة)' : ''}',
                                 bill.taxAmount,
                               ),
                           ],

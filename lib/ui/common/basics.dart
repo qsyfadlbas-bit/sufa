@@ -47,25 +47,30 @@ class MoneyText extends StatelessWidget {
     final size = base.fontSize ?? 14;
     return Opacity(
       opacity: strike ? .55 : 1,
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: ltr(formatNumber(round2(value))),
-              style: base.copyWith(fontWeight: base.fontWeight ?? FontWeight.w600, fontFeatures: tabular),
-            ),
-            TextSpan(
-              text: ' ${currencySymbol(currency)}',
-              style: base.copyWith(
-                fontSize: size * symbolScale,
-                fontWeight: FontWeight.w500,
-                color: (base.color ?? context.palette.ink).withValues(alpha: .72),
+      // المبلغ سطر واحد: إن ضاق المكان يصغر كله، فلا يُقصّ رقم من السعر بصمت
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: ltr(formatAmount(value, currency)),
+                style: base.copyWith(fontWeight: base.fontWeight ?? FontWeight.w600, fontFeatures: tabular),
               ),
-            ),
-          ],
+              TextSpan(
+                text: ' ${currencySymbol(currency)}',
+                style: base.copyWith(
+                  fontSize: size * symbolScale,
+                  fontWeight: FontWeight.w500,
+                  color: (base.color ?? context.palette.ink).withValues(alpha: .72),
+                ),
+              ),
+            ],
+          ),
+          maxLines: 1,
+          softWrap: false,
         ),
-        maxLines: 1,
-        softWrap: false,
       ),
     );
   }

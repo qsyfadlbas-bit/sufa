@@ -204,6 +204,9 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                   ],
                   total: order.total,
                   footnote: [
+                    order.paymentStatus == PaymentStatus.paid
+                        ? 'الدفع: ${paymentMethodLabel[order.paymentMethod]} · تم الدفع'
+                        : 'الدفع: ${paymentMethodLabel[order.paymentMethod]} — ${paymentHint(order.paymentMethod, order.type)}',
                     if (order.note.isNotEmpty) 'ملاحظتك: ${order.note}',
                     if (order.address.isNotEmpty) 'العنوان: ${order.address}',
                   ].join('\n').ifEmpty(null),

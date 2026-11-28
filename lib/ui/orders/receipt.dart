@@ -140,7 +140,7 @@ class ReceiptView extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             Text(
-              o.paymentStatus == PaymentStatus.paid ? 'مدفوع · كاش' : 'الدفع كاش عند الاستلام',
+              o.paymentStatus == PaymentStatus.paid ? paymentLabel(o) : paymentHint(o.paymentMethod, o.type),
               textAlign: TextAlign.center,
               style: s(11, color: _muted),
             ),

@@ -200,7 +200,7 @@ class _ColumnChartState extends State<ColumnChart> {
                       SizedBox(
                         width: axisPad,
                         child: Text(
-                          ltr(formatNumber(round2(scale * step))),
+                          ltr(groupDigits(round2(scale * step))),
                           style: txt(10, color: p.inkFaint, height: 1.4),
                         ),
                       ),
@@ -225,7 +225,7 @@ class _ColumnChartState extends State<ColumnChart> {
                               setState(() => _selected = _selected == i ? null : i);
                             },
                             child: Semantics(
-                              label: '${point.label}: ${formatNumber(round2(point.value))}',
+                              label: '${point.label}: ${groupDigits(round2(point.value))}',
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
@@ -234,7 +234,7 @@ class _ColumnChartState extends State<ColumnChart> {
                                       padding: const EdgeInsets.only(bottom: 3),
                                       child: FittedBox(
                                         child: Text(
-                                          ltr(formatNumber(round2(point.value))),
+                                          ltr(groupDigits(round2(point.value))),
                                           style: txt(10, color: p.ink, weight: FontWeight.w700, height: 1),
                                         ),
                                       ),
@@ -367,28 +367,31 @@ class BarList extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (showMoney)
-                      MoneyText(
-                        item.value,
-                        currency: currency,
-                        style: txt(12.5, color: p.inkSoft, weight: FontWeight.w600),
-                      )
-                    else
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: ltr(formatNumber(round2(item.value))),
-                              style: txt(12.5, weight: FontWeight.w700),
+                    // الرقم لا يأخذ السطر كله، فيبقى لاسم الصنف مكان
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .4),
+                      child: showMoney
+                          ? MoneyText(
+                              item.value,
+                              currency: currency,
+                              style: txt(12.5, color: p.inkSoft, weight: FontWeight.w600),
+                            )
+                          : Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: ltr(groupDigits(round2(item.value))),
+                                    style: txt(12.5, weight: FontWeight.w700),
+                                  ),
+                                  TextSpan(
+                                    text: ' ${noun == null ? unitLabel : nounFor(item.value.round(), noun!)}',
+                                    style: txt(12.5, color: p.inkFaint),
+                                  ),
+                                ],
+                              ),
+                              style: txt(12.5, color: p.inkSoft),
                             ),
-                            TextSpan(
-                              text: ' ${noun == null ? unitLabel : nounFor(item.value.round(), noun!)}',
-                              style: txt(12.5, color: p.inkFaint),
-                            ),
-                          ],
-                        ),
-                        style: txt(12.5, color: p.inkSoft),
-                      ),
+                    ),
                     if (item.note != null) ...[
                       const SizedBox(width: 6),
                       Text(item.note!, style: txt(12, color: p.inkFaint)),
@@ -428,7 +431,7 @@ class BarList extends StatelessWidget {
             Text(item.label),
             showMoney
                 ? MoneyText(item.value, currency: currency)
-                : Text('${ltr(formatNumber(round2(item.value)))}${item.note != null ? ' · ${item.note}' : ''}'),
+                : Text('${ltr(groupDigits(round2(item.value)))}${item.note != null ? ' · ${item.note}' : ''}'),
           ],
       ],
     );

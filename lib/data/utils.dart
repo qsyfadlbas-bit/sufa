@@ -72,7 +72,12 @@ class Currency {
   final String label;
 }
 
+/// المنصة مخصّصة للعراق: الدينار أولًا وهو الافتراضي لكل مطعم جديد
+const defaultCurrency = 'IQD';
+
 const currencies = <Currency>[
+  Currency('IQD', 'د.ع', 'دينار عراقي'),
+  Currency('USD', r'$', 'دولار أمريكي'),
   Currency('SAR', 'ر.س', 'ريال سعودي'),
   Currency('AED', 'د.إ', 'درهم إماراتي'),
   Currency('KWD', 'د.ك', 'دينار كويتي'),
@@ -81,7 +86,6 @@ const currencies = <Currency>[
   Currency('OMR', 'ر.ع', 'ريال عماني'),
   Currency('JOD', 'د.أ', 'دينار أردني'),
   Currency('EGP', 'ج.م', 'جنيه مصري'),
-  Currency('IQD', 'د.ع', 'دينار عراقي'),
   Currency('SYP', 'ل.س', 'ليرة سورية'),
   Currency('LBP', 'ل.ل', 'ليرة لبنانية'),
   Currency('MAD', 'د.م', 'درهم مغربي'),
@@ -101,18 +105,42 @@ String currencySymbol(String code) {
 /// Number.EPSILON في JavaScript
 const double _jsEpsilon = 2.220446049250313e-16;
 
-/// يقرّب لأقرب هللة ويتجنّب أخطاء الفاصلة العائمة.
+/// يقرّب لأقرب جزء من مئة ويتجنّب أخطاء الفاصلة العائمة.
 /// مطابق لـ Math.round في JavaScript (يقرّب النصف نحو +∞، لا بعيدًا عن الصفر).
 double round2(num n) => ((n + _jsEpsilon) * 100 + 0.5).floorToDouble() / 100;
 
-/// الرقم الصحيح بلا كسور، وغيره بخانتين — مثل formatNumber في الموقع.
+/// الرقم الصحيح بلا كسور، وغيره بخانتين، **بلا فواصل آلاف**.
+/// هذه صيغة الحقول القابلة للتعديل: parseAmount يقرأ الفاصلة كسرًا عشريًا،
+/// فـ«4,000» في حقل سعر كانت ستُحفظ 4. للعرض استعمل formatAmount.
 String formatNumber(num n) {
   if (n == n.truncateToDouble() && n.abs() < 1e15) return n.toInt().toString();
   return n.toStringAsFixed(2);
 }
 
+/// يضع فاصلة كل ثلاث خانات في الجزء الصحيح: 1250000 ← 1,250,000
+String groupDigits(num n) {
+  final text = formatNumber(n);
+  final negative = text.startsWith('-');
+  final parts = (negative ? text.substring(1) : text).split('.');
+  final whole = parts[0];
+  final out = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
+    out.write(whole[i]);
+  }
+  final grouped = parts.length > 1 ? '$out.${parts[1]}' : out.toString();
+  return negative ? '-$grouped' : grouped;
+}
+
+/// عملات لا تُتداول كسورها عمليًا، فتُعرض أعدادًا صحيحة
+const _wholeUnitCurrencies = {'IQD', 'SYP', 'LBP', 'YER'};
+
+/// المبلغ كما يُعرض: بفواصل آلاف، والدينار بلا كسور — مثل formatAmount في الموقع
+String formatAmount(num n, [String? currency]) =>
+    groupDigits(currency != null && _wholeUnitCurrencies.contains(currency) ? n.round() : round2(n));
+
 /// نص المال كسلسلة واحدة — للإيصالات ورسائل المشاركة
-String formatMoney(num n, String currency) => '${formatNumber(round2(n))} ${currencySymbol(currency)}';
+String formatMoney(num n, String currency) => '${formatAmount(n, currency)} ${currencySymbol(currency)}';
 
 /* ===================== حساب الفاتورة ===================== */
 
@@ -247,6 +275,45 @@ const orderStatusLabel = <OrderStatus, String>{
   OrderStatus.cancelled: 'ملغي',
 };
 
+const paymentMethodLabel = <PaymentMethod, String>{
+  PaymentMethod.cash: 'نقدًا',
+  PaymentMethod.card: 'بطاقة',
+  PaymentMethod.online: 'دفع إلكتروني',
+};
+
+/// البطاقات المتداولة في العراق — تُعرض للعميل ليعرف ما يقبله جهاز الدفع
+const cardBrands = 'ماستر كارد · فيزا · كي كارد';
+
+/// طرق الدفع التي يقبلها المطعم بترتيب العرض. لا تُرجع قائمة فارغة أبدًا:
+/// إن أُطفئ كل شيء (نسخة احتياطية تالفة) يبقى النقد.
+List<PaymentMethod> acceptedPaymentMethods(Restaurant r) {
+  final list = [
+    if (r.cashEnabled) PaymentMethod.cash,
+    if (r.cardEnabled) PaymentMethod.card,
+  ];
+  return list.isEmpty ? const [PaymentMethod.cash] : list;
+}
+
+/// جملة تشرح للعميل كيف ومتى يدفع، حسب الطريقة ونوع الطلب
+String paymentHint(PaymentMethod method, OrderType? type) {
+  switch (method) {
+    case PaymentMethod.card:
+      if (type == OrderType.delivery) return 'تدفع بالبطاقة على جهاز الدفع مع المندوب عند التوصيل.';
+      if (type == OrderType.dineIn) return 'تدفع بالبطاقة على جهاز الدفع في المطعم.';
+      return 'تدفع بالبطاقة على جهاز الدفع عند الاستلام.';
+    case PaymentMethod.online:
+      return 'الدفع الإلكتروني غير متاح بعد.';
+    case PaymentMethod.cash:
+      if (type == OrderType.delivery) return 'تدفع نقدًا للمندوب عند التوصيل.';
+      if (type == OrderType.dineIn) return 'تدفع نقدًا على الطاولة أو عند الكاشير.';
+      return 'تدفع نقدًا عند الاستلام.';
+  }
+}
+
+/// «مدفوع · بطاقة» أو «غير مدفوع · نقدًا»
+String paymentLabel(Order o) =>
+    '${o.paymentStatus == PaymentStatus.paid ? 'مدفوع' : 'غير مدفوع'} · ${paymentMethodLabel[o.paymentMethod]}';
+
 /// الترتيب المسموح للانتقال بين الحالات
 const statusFlow = [OrderStatus.newOrder, OrderStatus.preparing, OrderStatus.ready, OrderStatus.completed];
 
@@ -297,12 +364,25 @@ String toLatinDigits(String input) {
   return out.toString();
 }
 
-String normalizePhone(String phone) => toLatinDigits(phone).replaceAll(RegExp(r'[^\d+]'), '');
+/// يوحّد رقم الهاتف: أرقام لاتينية فقط، والموبايل العراقي بصيغته الدولية
+/// يُكتب محليًا (‎+964 770 123 4567 ← 07701234567)، فلا يصير الرقم نفسه
+/// حسابين ولا يفشل الدخول لأن الصيغة اختلفت. مطابق للموقع.
+String normalizePhone(String phone) {
+  final p = toLatinDigits(phone).replaceAll(RegExp(r'[^\d+]'), '');
+  final iraqi = RegExp(r'^(?:\+|00)?964(7\d{9})$').firstMatch(p);
+  return iraqi != null ? '0${iraqi.group(1)}' : p;
+}
 
+/// الموبايل العراقي ١١ رقمًا يبدأ بـ 07 — الرقم الناقص أو الزائد يُكشف هنا.
+/// غير ذلك (أرقام دولية) يُقبل بين ٩ و١٥ رقمًا.
 bool isValidPhone(String phone) {
   final p = normalizePhone(phone);
-  return p.length >= 9 && p.length <= 15;
+  if (p.startsWith('07')) return RegExp(r'^07\d{9}$').hasMatch(p);
+  return RegExp(r'^\+?\d{9,15}$').hasMatch(p);
 }
+
+/// مثال الهاتف في الحقول
+const phonePlaceholder = '07xxxxxxxxx';
 
 /// يقرأ رقمًا كتبه المستخدم: يقبل الأرقام العربية والفاصلة العشرية العربية.
 /// يُرجع null للنص الفارغ أو غير الرقمي.

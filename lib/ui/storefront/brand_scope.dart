@@ -92,20 +92,30 @@ class BrandBarButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DefaultTextStyle.merge(
               style: heading(15.5, color: fg, weight: FontWeight.w700, height: 1.2),
-              child: Row(
-                children: [
-                  if (busy)
-                    SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-                  else if (icon != null)
-                    Icon(icon, size: 20, color: fg),
-                  if (busy || icon != null) const SizedBox(width: 10),
-                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  if (trailing != null)
-                    IconTheme(
-                      data: IconThemeData(color: fg),
-                      child: trailing!,
-                    ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, c) => Row(
+                  children: [
+                    if (busy)
+                      SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                    else if (icon != null)
+                      Icon(icon, size: 20, color: fg),
+                    if (busy || icon != null) const SizedBox(width: 10),
+                    Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    // المبلغ الكبير بالخط المكبّر يصغر ليتسع، ولا يخرج عن الزر
+                    if (trailing != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: c.maxWidth * .6),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: IconTheme(
+                            data: IconThemeData(color: fg),
+                            child: trailing!,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

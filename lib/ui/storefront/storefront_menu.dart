@@ -52,7 +52,10 @@ class _StorefrontMenuState extends State<StorefrontMenu> with SingleTickerProvid
   final _chipKeys = <String, GlobalKey>{};
   String _query = '';
   String? _active;
-  bool _jumping = false;
+
+  /// قفزات الأقسام الجارية. عدّاد لا علامة: ضغطة جديدة تُنهي حركة السابقة، ولا
+  /// يعود تتبّع القسم النشط إلا بعد انتهاء آخرها.
+  int _jumps = 0;
 
   late final CartStore _cart = context.read<CartRegistry>().of(widget.slug);
 
@@ -96,7 +99,7 @@ class _StorefrontMenuState extends State<StorefrontMenu> with SingleTickerProvid
 
   /// القسم النشط في شريط الأقسام يتبع موضع التمرير
   void _syncActive() {
-    if (_jumping || _query.isNotEmpty || !_scroll.hasClients) return;
+    if (_jumps > 0 || _query.trim().isNotEmpty || !_scroll.hasClients) return;
     String? current;
     for (final entry in _sectionKeys.entries) {
       final at = _revealOffset(entry.value);
@@ -109,10 +112,20 @@ class _StorefrontMenuState extends State<StorefrontMenu> with SingleTickerProvid
     }
   }
 
+  /// يوسّط رمز القسم داخل شريط الأقسام وحده. لا تصلح هنا Scrollable.ensureVisible:
+  /// فهي تمرّر كل القوائم الأم أيضًا، والشريط مثبّت داخل قائمة المنيو، فتعيدها
+  /// إلى موضعه الأصلي أعلى الصفحة وسط تصفّح العميل.
   void _revealChip(String? id) {
-    final ctx = id == null ? null : _chipKeys[id]?.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(ctx, alignment: .5, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    final chip = id == null ? null : _chipKeys[id]?.currentContext?.findRenderObject();
+    if (chip == null || !chip.attached || !_chipsScroll.hasClients) return;
+    final target = RenderAbstractViewport.maybeOf(chip)?.getOffsetToReveal(chip, .5).offset;
+    if (target == null) return;
+    final bar = _chipsScroll.position;
+    _chipsScroll.animateTo(
+      target.clamp(bar.minScrollExtent, bar.maxScrollExtent),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   Future<void> _jumpTo(String id) async {
@@ -121,10 +134,10 @@ class _StorefrontMenuState extends State<StorefrontMenu> with SingleTickerProvid
     if (at == null) return;
     setState(() => _active = id);
     _revealChip(id);
-    _jumping = true;
+    _jumps++;
     final target = (at - _chipsHeight + 1).clamp(0.0, _scroll.position.maxScrollExtent);
     await _scroll.animateTo(target, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
-    _jumping = false;
+    _jumps--;
   }
 
   Future<void> _openDish(Restaurant restaurant, String dishId) async {
@@ -135,7 +148,8 @@ class _StorefrontMenuState extends State<StorefrontMenu> with SingleTickerProvid
     if (pick == null) return;
     final added = _cart.add(dish.id, pick.selections, pick.note, pick.qty);
     HapticFeedback.lightImpact();
-    _bounce.forward(from: 0);
+    // قد تُغلق الشاشة واللوح مفتوح (تنبيه طلب جديد ينقل إلى شاشة الطلبات)
+    if (mounted) _bounce.forward(from: 0);
     if (added < pick.qty) {
       toastError('أقصى كمية للصنف الواحد $maxLineQty');
     } else {
@@ -659,9 +673,11 @@ class _Info extends StatelessWidget {
                 children: [
                   Icon(Icons.table_restaurant_rounded, size: 20, color: brand.brand),
                   const SizedBox(width: 10),
-                  Text(
-                    'تطلب من ${table!.label}',
-                    style: txt(14, color: brand.brand, weight: FontWeight.w700),
+                  Expanded(
+                    child: Text(
+                      'تطلب من ${table!.label}',
+                      style: txt(14, color: brand.brand, weight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
@@ -731,39 +747,47 @@ class _CategoryChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final brand = BrandScope.of(context);
-    return ListView(
-      controller: controller,
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-      children: [
-        for (final s in sections)
-          Padding(
-            key: keyFor(s.category.id),
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: Material(
-              color: active == s.category.id ? brand.brand : p.surface2,
-              borderRadius: BorderRadius.circular(99),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: () => onTap(s.category.id),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 15),
-                  child: Center(
-                    child: Text(
-                      s.category.name,
-                      style: txt(
-                        13.5,
-                        color: active == s.category.id ? brand.onBrand : p.inkSoft,
-                        weight: FontWeight.w600,
-                        height: 1.2,
+    // كل الرموز مبنية دائمًا، لا قائمة كسولة: الشريط يحتاج موضع الرمز النشط
+    // ليوسّطه حتى لو كان بعيدًا عن الجزء الظاهر. عدد الأقسام صغير فلا كلفة تُذكر.
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        controller: controller,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final s in sections)
+              Padding(
+                key: keyFor(s.category.id),
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Material(
+                  color: active == s.category.id ? brand.brand : p.surface2,
+                  borderRadius: BorderRadius.circular(99),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () => onTap(s.category.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 15),
+                      child: Center(
+                        child: Text(
+                          s.category.name,
+                          style: txt(
+                            13.5,
+                            color: active == s.category.id ? brand.onBrand : p.inkSoft,
+                            weight: FontWeight.w600,
+                            height: 1.2,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -969,20 +993,31 @@ class _CompactRow extends StatelessWidget {
             LayoutBuilder(
               builder: (context, c) => Row(
                 children: [
+                  // الاسم مع وسومه حتى 60٪، والسعر فيما بقي: مجموعهما لا يتجاوز السطر
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: c.maxWidth * .6),
-                    child: Text(
-                      dish.name,
-                      style: txt(15, color: soldOut ? p.inkFaint : p.ink, weight: FontWeight.w700, height: 1.4),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          dish.name,
+                          style: txt(15, color: soldOut ? p.inkFaint : p.ink, weight: FontWeight.w700, height: 1.4),
+                        ),
+                        ..._dishTags(dish),
+                      ],
                     ),
                   ),
-                  for (final tag in _dishTags(dish)) ...[const SizedBox(width: 6), tag],
                   const SizedBox(width: 8),
                   Expanded(
                     child: CustomPaint(size: const Size(double.infinity, 2), painter: _DotsPainter(p.lineStrong)),
                   ),
                   const SizedBox(width: 8),
-                  _Price(dish: dish, currency: currency, size: 14.5),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: (c.maxWidth * .4 - 16).clamp(0.0, c.maxWidth)),
+                    child: _Price(dish: dish, currency: currency, size: 14.5),
+                  ),
                 ],
               ),
             ),

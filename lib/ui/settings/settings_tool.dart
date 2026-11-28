@@ -59,6 +59,8 @@ class SettingsTool extends StatelessWidget {
           const SizedBox(height: 14),
           _OrderTypesCard(restaurant: restaurant),
           const SizedBox(height: 14),
+          _PaymentsCard(restaurant: restaurant),
+          const SizedBox(height: 14),
           _HoursCard(restaurant: restaurant),
           const SizedBox(height: 14),
           _PasswordCard(profile: profile),
@@ -851,6 +853,59 @@ class _OrderTypesCard extends StatelessWidget {
   }
 }
 
+/* ===================== طرق الدفع ===================== */
+
+class _PaymentsCard extends StatelessWidget {
+  const _PaymentsCard({required this.restaurant});
+
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final store = context.read<DataStore>();
+
+    void apply(void Function(Restaurant r) patch) {
+      final result = store.updateRestaurant(restaurant.id, patch);
+      if (!result.ok) toastError(result.error!);
+    }
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CardTitle(
+            'طرق الدفع',
+            subtitle: 'يختار العميل طريقته عند إتمام الطلب، ويؤكّد الكاشير الاستلام يدويًا من شاشة الطلبات.',
+          ),
+          ToggleRow(
+            label: 'نقدًا (يدوي)',
+            hint: 'يدفع العميل كاش على الطاولة أو عند الاستلام أو للمندوب.',
+            value: restaurant.cashEnabled,
+            // الطريقة الوحيدة المفعّلة لا تُطفأ: بلا طريقة دفع لا يكتمل أي طلب
+            enabled: !(restaurant.cashEnabled && !restaurant.cardEnabled),
+            onChanged: (v) => apply((r) => r.cashEnabled = v),
+          ),
+          Divider(height: 18, color: p.line),
+          ToggleRow(
+            label: 'بطاقة عبر جهاز الدفع (POS)',
+            hint: '$cardBrands — يمرّرها الكاشير أو المندوب على الجهاز عند الاستلام.',
+            value: restaurant.cardEnabled,
+            enabled: !(restaurant.cardEnabled && !restaurant.cashEnabled),
+            onChanged: (v) => apply((r) => r.cardEnabled = v),
+          ),
+          const SizedBox(height: 12),
+          const AlertBox(
+            'الدفع الإلكتروني عن بُعد (زين كاش، FIB، كي كارد أونلاين) يحتاج حساب تاجر لدى مزوّد مرخّص من البنك المركزي العراقي، ويُربط بعد تشغيل الخادم.',
+            icon: Icons.info_outline_rounded,
+            tone: Tone.neutral,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /* ===================== أوقات العمل ===================== */
 
 class _HoursCard extends StatelessWidget {
@@ -1039,13 +1094,23 @@ class _DataCard extends StatelessWidget {
   Future<void> _backup(BuildContext context) async {
     final store = context.read<DataStore>();
     final date = DateTime.now().toIso8601String().substring(0, 10);
-    await shareBytes(utf8.encode(store.exportJson()), filename: 'sufra-backup-$date.json', mime: 'application/json');
+    try {
+      await shareBytes(utf8.encode(store.exportJson()), filename: 'sufra-backup-$date.json', mime: 'application/json');
+    } catch (_) {
+      toastError('تعذّر تجهيز النسخة الاحتياطية — حاول مرة أخرى');
+    }
   }
 
   Future<void> _restore(BuildContext context) async {
     final store = context.read<DataStore>();
     final nav = context.read<NavState>();
-    final file = await FilePicker.pickFile(dialogTitle: 'اختر ملف النسخة الاحتياطية');
+    final PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(dialogTitle: 'اختر ملف النسخة الاحتياطية');
+    } catch (_) {
+      toastError('تعذّر فتح منتقي الملفات');
+      return;
+    }
     if (file == null || !context.mounted) return;
     final ok = await confirmAction(
       context,
@@ -1148,8 +1213,7 @@ class _DeleteAccountCardState extends State<_DeleteAccountCard> {
     final ok = await confirmAction(
       context,
       title: 'حذف الحساب نهائيًا',
-      body:
-          'سيُحذف حسابك ومطعمك والمنيو والطاولات والطلبات وحسابات الكاشير من هذا الجهاز. لا رجوع بعد التأكيد.',
+      body: 'سيُحذف حسابك ومطعمك والمنيو والطاولات والطلبات وحسابات الكاشير من هذا الجهاز. لا رجوع بعد التأكيد.',
       confirmLabel: 'احذف نهائيًا',
     );
     if (!ok) return;

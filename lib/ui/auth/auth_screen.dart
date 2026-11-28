@@ -221,7 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
           label: 'رقم الجوال',
           child: AppTextField(
             controller: _phone,
-            hint: '05xxxxxxxx',
+            hint: phonePlaceholder,
             ltr: true,
             keyboardType: TextInputType.phone,
             prefixIcon: Icons.phone_iphone_rounded,
@@ -297,7 +297,7 @@ class _AuthScreenState extends State<AuthScreen> {
           hint: 'هو معرّف دخولك للوحة التحكم.',
           child: AppTextField(
             controller: _signupPhone,
-            hint: '05xxxxxxxx',
+            hint: phonePlaceholder,
             ltr: true,
             keyboardType: TextInputType.phone,
             prefixIcon: Icons.phone_iphone_rounded,
