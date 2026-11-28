@@ -32,6 +32,9 @@ pushd android
 call gradlew.bat --stop >nul 2>&1
 popd
 popd
+rem the build records the temporary drive letter in this file; remove it so a
+rem later direct "flutter build apk" does not fail on a drive that is gone
+del /q "%HERE%\build\app\intermediates\flutter\release\flutter_build.d" >nul 2>&1
 if "%RESULT%"=="0" (
   copy /Y "%HERE%\build\app\outputs\flutter-apk\app-release.apk" "%PARENT%\Sufra.apk" >nul
   echo.
