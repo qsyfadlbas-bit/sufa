@@ -8,6 +8,7 @@ import 'data/cart.dart';
 import 'data/persistence.dart';
 import 'data/store.dart';
 import 'state/prefs.dart';
+import 'state/sync_service.dart';
 
 /// سُفرة — تطبيق المنيو الرقمي والطلبات.
 Future<void> main() async {
@@ -27,6 +28,8 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   final store = await DataStore.open(await openPlatformPersistence());
+  // نشر المنيو على الموقع (ليفتح رمز QR على جوال الزبون) وسحب طلبات الزبائن منه
+  final sync = SyncService(store)..start();
 
-  runApp(SufraApp(store: store, prefs: AppPrefs(prefs), carts: CartRegistry(prefs)));
+  runApp(SufraApp(store: store, prefs: AppPrefs(prefs), carts: CartRegistry(prefs), sync: sync));
 }

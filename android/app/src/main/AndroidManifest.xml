@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- نشر المنيو على الموقع وسحب طلبات الزبائن منه. نسختا debug وprofile
+         تضيفانه تلقائيًا، أما نسخة المتجر فلا تتصل بالإنترنت بدونه. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="منيو لك"
         android:name="${applicationName}"

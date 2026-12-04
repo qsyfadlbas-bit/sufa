@@ -9,9 +9,11 @@ import '../../core/theme.dart';
 import '../../data/arabic.dart';
 import '../../data/models.dart';
 import '../../data/queries.dart';
+import '../../data/sync.dart';
 import '../../data/utils.dart';
 import '../../state/nav.dart';
 import '../../state/session.dart';
+import '../../state/sync_service.dart';
 import '../common/basics.dart';
 import '../common/buttons.dart';
 import 'tools.dart';
@@ -208,6 +210,63 @@ class _RestaurantCard extends StatelessWidget {
               ),
             ],
           ),
+          if (canManage) _PublishStatus(demo: restaurant.id == demoRestaurantId),
+        ],
+      ),
+    );
+  }
+}
+
+/// هل يفتح رمز QR المنيو على جوال الزبون الآن؟ حالة نشره على الموقع.
+class _PublishStatus extends StatelessWidget {
+  const _PublishStatus({required this.demo});
+
+  final bool demo;
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = context.watch<SyncService>();
+    if (!sync.enabled) return const SizedBox.shrink();
+    final p = context.palette;
+    final (icon, color, text) = demo
+        ? (
+            Icons.cloud_off_outlined,
+            p.inkFaint,
+            'المطعم التجريبي لا يُنشر على الموقع. أنشئ حساب مطعمك ليفتح منيوه على أي جوال.',
+          )
+        : switch (sync.phase) {
+            PublishPhase.idle => (Icons.cloud_queue_rounded, p.inkFaint, 'المنيو يُنشر على الموقع بعد كل تعديل'),
+            PublishPhase.saving => (Icons.cloud_upload_outlined, p.inkSoft, 'جارٍ نشر المنيو…'),
+            PublishPhase.saved => (Icons.cloud_done_rounded, p.basil, 'المنيو منشور ويفتح على أي جوال'),
+            PublishPhase.error => (Icons.cloud_off_rounded, p.sumac, 'لم يُنشر المنيو: ${sync.error ?? ''}'),
+          };
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon, size: 16, color: color),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  text,
+                  style: txt(12.5, color: color, weight: FontWeight.w600, height: 1.5),
+                ),
+              ),
+            ],
+          ),
+          if (!demo && sync.phase == PublishPhase.error)
+            TextButton.icon(
+              onPressed: sync.publishNow,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('أعد المحاولة'),
+            ),
         ],
       ),
     );

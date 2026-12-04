@@ -10,16 +10,20 @@ import 'data/queries.dart';
 import 'data/store.dart';
 import 'state/nav.dart';
 import 'state/prefs.dart';
+import 'state/sync_service.dart';
 import 'ui/auth/auth_screen.dart';
 import 'ui/shell/app_shell.dart';
 
 /// جذر التطبيق: المزوّدات، الثيم العربي (RTL)، وبوابة الدخول.
 class SufraApp extends StatelessWidget {
-  const SufraApp({super.key, required this.store, required this.prefs, required this.carts});
+  const SufraApp({super.key, required this.store, required this.prefs, required this.carts, this.sync});
 
   final DataStore store;
   final AppPrefs prefs;
   final CartRegistry carts;
+
+  /// المزامنة مع الموقع. بدونها (الاختبارات) يعمل التطبيق محليًا وحده.
+  final SyncService? sync;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +33,10 @@ class SufraApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: prefs),
         ChangeNotifierProvider(create: (_) => NavState(prefs)),
         Provider.value(value: carts),
+        if (sync case final sync?)
+          ChangeNotifierProvider<SyncService>.value(value: sync)
+        else
+          ChangeNotifierProvider<SyncService>(create: (_) => SyncService.disabled(store)),
       ],
       child: Selector<AppPrefs, ThemeMode>(
         selector: (_, p) => p.themeMode,

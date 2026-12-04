@@ -778,6 +778,23 @@ class Subscription {
   Subscription copy() => Subscription.fromJson(toJson());
 }
 
+/// مفتاح نشر مطعم على الموقع (sync_keys في الموقع نفسه)
+class SyncKey {
+  const SyncKey({required this.key, this.slug});
+
+  final String key;
+
+  /// آخر رابط نُشر به المطعم — إن غيّره المالك تُنقل نسخة الخادم وطلباتها
+  final String? slug;
+
+  static SyncKey? tryParse(Object? j) {
+    if (j is! Map || j['key'] is! String) return null;
+    return SyncKey(key: j['key'] as String, slug: j['slug'] is String ? j['slug'] as String : null);
+  }
+
+  Map<String, Object?> toJson() => {'key': key, 'slug': slug};
+}
+
 class Session {
   Session(this.profileId);
 
@@ -805,7 +822,8 @@ class DB {
     required this.subscriptions,
     required this.session,
     required this.orderSeq,
-  });
+    Map<String, SyncKey>? syncKeys,
+  }) : syncKeys = syncKeys ?? {};
 
   int version;
   List<Restaurant> restaurants;
@@ -827,9 +845,15 @@ class DB {
   /// عدّاد أرقام الطلبات لكل مطعم
   Map<String, int> orderSeq;
 
+  /// مفاتيح نشر المطاعم: معرّف المطعم ← مفتاحه السري على الخادم. داخل
+  /// البيانات لا خارجها، فتنتقل مع النسخة الاحتياطية: من ينقل مطعمه إلى جهاز
+  /// آخر (أو من الموقع إلى التطبيق) يكمل النشر على رابطه نفسه ويستقبل طلباته.
+  Map<String, SyncKey> syncKeys;
+
   factory DB.fromJson(Map<String, Object?> j) {
     final session = j['session'];
     final seq = j['order_seq'];
+    final keys = j['sync_keys'];
     return DB(
       version: _int(j['version'], 1),
       restaurants: _rows(j['restaurants']).map(Restaurant.fromJson).toList(),
@@ -851,6 +875,12 @@ class DB {
                 if (e.key is String && e.value is num) e.key as String: (e.value as num).toInt(),
             }
           : <String, int>{},
+      syncKeys: keys is Map
+          ? {
+              for (final e in keys.entries)
+                if (e.key is String && SyncKey.tryParse(e.value) != null) e.key as String: SyncKey.tryParse(e.value)!,
+            }
+          : <String, SyncKey>{},
     );
   }
 
@@ -870,6 +900,7 @@ class DB {
     'subscriptions': [for (final s in subscriptions) s.toJson()],
     'session': session?.toJson(),
     'order_seq': {...orderSeq},
+    'sync_keys': {for (final e in syncKeys.entries) e.key: e.value.toJson()},
   };
 
   /// نسخة عميقة للتعديل عليها. النصوص (ومنها الصور) تُشارَك بالمرجع لأنها

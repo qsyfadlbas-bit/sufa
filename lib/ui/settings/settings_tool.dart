@@ -1213,7 +1213,8 @@ class _DeleteAccountCardState extends State<_DeleteAccountCard> {
     final ok = await confirmAction(
       context,
       title: 'حذف الحساب نهائيًا',
-      body: 'سيُحذف حسابك ومطعمك والمنيو والطاولات والطلبات وحسابات الكاشير من هذا الجهاز. لا رجوع بعد التأكيد.',
+      body:
+          'سيُحذف حسابك ومطعمك والمنيو والطاولات والطلبات وحسابات الكاشير من هذا الجهاز، ويُزال المنيو المنشور على الموقع. لا رجوع بعد التأكيد.',
       confirmLabel: 'احذف نهائيًا',
     );
     if (!ok) return;
